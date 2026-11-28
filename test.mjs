@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createSports,createSportsMotion} from './sports.mjs';
 import {createPerformance,simulationSteps} from './performance.mjs';
 import {createProgress} from './progress.mjs';
 import {createProfiles} from './profiles.mjs';
@@ -65,4 +66,10 @@ const elevated=createGame(()=>.5);elevated.g.next=1e6;elevated.g.objects=[{type:
 const moving=createGame(()=>.5);moving.g.next=1e6;moving.g.objects=[{type:'movingTrain',lane:1,z:30,stopZ:25,length:9,motion:3.5}];moving.step(.025);check(moving.g.objects[0].z<30,'train approaches');for(let i=0;i<100;i++)moving.step(.025);check(moving.g.objects[0].z===25,'train stays within assigned segment');
 check(tunnelAt(575)&&tunnelAt(689)&&!tunnelAt(690)&&tunnelAt(1355),'tunnel repeats');
 const sideRoof=createGame(()=>.5);sideRoof.g.next=1e6;sideRoof.g.distance=10;sideRoof.g.y=ROOF_HEIGHT;sideRoof.g.ground=ROOF_HEIGHT;sideRoof.g.objects=[{type:'train',lane:0,z:8,length:12,roof:true}];sideRoof.action('right');for(let i=0;i<60;i++)sideRoof.step(.025);check(sideRoof.g.y===0&&sideRoof.g.grounded,'side exit falls to ground');
+const boxing=createSports('boxing','normal',()=>0);for(let i=0;i<30;i++)boxing.step(.025);check(boxing.g.target.zone===0,'boxing first target');check(!boxing.action(1),'wrong pad ignored');check(boxing.action(0)&&boxing.g.score===100,'boxing hit');for(let i=0;i<20;i++)boxing.step(.025);check(boxing.g.target.zone===1,'target alternates');boxing.action(1);check(boxing.g.combo===2&&boxing.g.score===220,'sport combo');for(let i=0;i<120;i++)boxing.step(.025);check(boxing.g.miss>0&&boxing.g.combo===0,'miss breaks combo');for(let i=0;i<1500;i++)boxing.step(.025);check(boxing.g.ended&&boxing.g.seconds===0,'round ends at 30 seconds');
+const keeper=createSports('goalkeeper','normal',()=>.5);for(let i=0;i<30;i++)keeper.step(.025);check(keeper.g.target.zone===3,'six keeper zones');check(!keeper.action(3),'early save rejected');for(let i=0;i<50;i++)keeper.step(.025,{zones:[3]});check(keeper.g.hit===1,'hand zone saves ball at arrival');check(createSports('boxing','hard',()=>0).g.seconds===30,'difficulty round length');
+const arm=createSportsMotion(),guard=Array.from({length:33},()=>({x:.5,y:.5,visibility:1}));for(const [i,x,y] of [[11,.44,.28],[12,.56,.28],[23,.46,.51],[24,.54,.51],[13,.38,.32],[15,.43,.32],[14,.62,.32],[16,.57,.32]])Object.assign(guard[i],{x,y});
+arm.update(guard,1000,1,false);let sp=arm.update(guard,1050,1,false);check(sp.zones.includes(0)&&sp.zones.includes(2),'left and right upper hand zones');
+const strike=guard.map(v=>({...v}));strike[13].x=.37;strike[13].y=.28;strike[15].x=.28;strike[15].y=.28;sp=arm.update(strike,1100,1,false);check(sp.punches.includes(0),'arm extension gesture');sp=arm.update(strike,1150,1,false);check(!sp.punches.length,'held extension not repeated');arm.update([],1200);sp=arm.update(strike,1250,1,false);check(!sp.punches.length,'no punch on tracking reacquisition');
+const fp=createProfiles(null);check(fp.recordSport(1,'boxing','hard',{score:320,hit:3}),'record sport');check(fp.slots[1].sports.boxing.best.hard===320&&fp.slots[0].sports.boxing.best.hard===0,'sport records isolated');check(createProfiles(fp.serialize()).slots[1].sports.boxing.hits===3,'sport records persist');check(!fp.recordSport(1,'invalid','hard',{score:100}),'reject invalid game');
 console.log(n+' assertions passed');
