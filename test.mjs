@@ -17,4 +17,20 @@ q=c.update(p,1883,16/9);check(q.lane===0,'center');
 const crouch=p.map(v=>({...v}));for(const i of [11,12,23,24])crouch[i].y+=.10;for(let t=1916;t<2200;t+=33)q=c.update(crouch,t,16/9);check(q.duck,'crouch');
 q=c.update(p,2213,16/9);const jump=p.map(v=>({...v,y:v.y-.07}));q=c.update(jump,2246,16/9);check(q.events.includes('jump'),'motion jump');
 let hands=p.map(v=>({...v}));hands[15].y=.07;hands[16].y=.07;let fired=0;for(let t=2280;t<3100;t+=33){q=c.update(hands,t,16/9);if(q.events.includes('hands'))fired++;}check(fired===1,'held hands one event');check(!c.update([],3200).visible,'tracking loss');
+
+
+const m=createMotion();let z;for(let i=1;i<=55;i++)z=m.update(p,i*33,16/9);
+check(z.ready,'new calibration');check(m.tune('lane',[.9,.95,1,1.05,1.1,1.12]),'personal lane calibration');check(m.getThresholds().lane<.65,'personal threshold applied');
+check(!m.tune('jump',[.01,.01,.01,.01,.01]),'reject weak sample');
+m.update(p,1850);m.update([],1883);z=m.update(jump,1916);check(!z.events.includes('jump'),'no phantom jump after dropout');
+z=m.update(p,1949);z=m.update(jump,1982);check(z.events.includes('jump'),'jump rearmed after landing');
+const run=createMotion();for(let i=1;i<=55;i++)z=run.update(p,i*33);
+const stride=side=>p.map((v,i)=>({...v,y:v.y-([side===1?25:26,side===1?27:28].includes(i)?.07:0)}));
+for(let t=1850;t<4000;t+=33)z=run.update(stride(Math.floor((t-1850)/260)%2?1:-1),t);
+check(z.pace>.6,'alternating steps build pace');
+for(let t=4000;t<5600;t+=33)z=run.update(p,t);
+check(z.pace<.1,'standing slows pace');
+const h=createMotion();for(let i=1;i<=55;i++)z=h.update(p,i*33);
+for(let t=1850;t<2200;t+=33)z=h.update(crouch,t);
+const hiddenLegs=crouch.map((v,i)=>({...v,visibility:[25,26,27,28].includes(i)?0:1}));z=h.update(hiddenLegs,2233);check(z.visible&&z.duck&&!z.full,'crouch survives hidden legs');
 console.log(n+' assertions passed');
