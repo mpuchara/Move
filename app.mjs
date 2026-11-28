@@ -2,30 +2,34 @@ import {createGame,createMotion} from './engine.mjs';
 (function boot(){
  const $=id=>document.getElementById(id), canvas=$('scene'),ctx=canvas.getContext('2d',{alpha:false}),video=$('camera'),panel=$('panel'),status=$('status'),msg=$('msg'),preview=$('preview'),guide=$('guide');
  let game=createGame(),motion=createMotion(),mode='menu',cameraMode=false,detector=null,stream=null,pose={visible:false,ready:false,pace:0,duck:false,events:[]},lastFrame=0,lastVideo=-1,lastDetect=0,hiddenPause=false,wake=null,keys=new Set(),last=0,readySince=0,busy=false,mirror=true;
+ let calibrationIndex=0,calibrationAt=0,calibrationSamples=[],diagnostics=false,delegate='—',inferMs=0,inferFps=0,lastInfer=0,face='user',lastGesture='—',lastGestureAt=0,diagnosticError='';
+ const steps=[['lane','Przesuń się w lewo i w prawo'],['jump','Wykonaj 2–3 lekkie skoki'],['duck','Schyl się i wyprostuj 2 razy'],['run','Biegnij spokojnie w miejscu']];
  let best=0;try{best=Number(localStorage.getItem('move.best')||0)}catch{}
- const setMode=m=>{mode=m;panel.dataset.mode=m;panel.hidden=m==='playing';$('hud').hidden=!['playing','paused','lost','ended'].includes(m);$('pause').hidden=m!=='playing';preview.hidden=!cameraMode||m==='playing'||m==='ended';};
+ const setMode=m=>{mode=m;panel.dataset.mode=m;panel.hidden=m==='playing';$('hud').hidden=!['playing','paused','lost','ended'].includes(m);$('pause').hidden=m!=='playing';preview.hidden=!cameraMode||m==='ended'||(m==='playing'&&!diagnostics);$('personal').hidden=m!=='ready';$('diagnostic').hidden=!cameraMode||m==='loading';$('camSelect').hidden=m!=='menu';$('diag').hidden=!cameraMode||!diagnostics;};
  const say=s=>{msg.textContent=s;};
  function show(title,description,button){$('title').textContent=title;say(description);$('primary').textContent=button||'';$('primary').hidden=!button;$('demo').hidden=mode!=='menu';$('back').hidden=mode==='menu';}
  async function full(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen?.();}catch{}try{await screen.orientation?.lock?.('landscape')}catch{}}
- async function keepAwake(){try{wake=await navigator.wakeLock?.request('screen')}catch{}}
+ async function keepAwake(){try{if(wake&&!wake.released)return;wake=await navigator.wakeLock?.request('screen')}catch{}}
  function stopCamera(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;detector?.close();detector=null;preview.hidden=true;cameraMode=false;}
- function home(){stopCamera();wake?.release().catch(()=>{});game=createGame();setMode('menu');show('RAIL RUSH','Wskocz na tory. Biegnij, skacz i omijaj pociągi. Telefon rozpoznaje ruchy całego ciała.','Uruchom kamerę');status.textContent='MOVE • v0.1.0';}
- function calibrate(){motion.reset();pose={visible:false,ready:false,pace:0,duck:false,events:[]};readySince=0;setMode('calibrating');show('Kalibracja','Stań na środku kadru, cała sylwetka musi być widoczna. Stój spokojnie przez 1,5 sekundy.');guide.textContent='Ustaw telefon poziomo pod TV. Stań 2–3 m od kamery.';}
+ function home(){stopCamera();wake?.release().catch(()=>{});game=createGame();setMode('menu');show('RAIL RUSH','Wskocz na tory. Biegnij, skacz i omijaj pociągi. Telefon rozpoznaje ruchy całego ciała.','Uruchom kamerę');status.textContent='MOVE • v0.2.0';}
+ function calibrate(){calibrationIndex=0;calibrationSamples=[];motion.reset();pose={visible:false,ready:false,pace:0,duck:false,events:[]};readySince=0;setMode('calibrating');show('Kalibracja','Stań na środku kadru, cała sylwetka musi być widoczna. Stój spokojnie przez 1,5 sekundy.');guide.textContent='Ustaw telefon poziomo pod TV. Stań 2–3 m od kamery.';}
  async function startCamera(){
   if(busy)return;busy=true;cameraMode=true;setMode('loading');show('Uruchamianie AI','Pobieranie modelu rozpoznawania pozy i uruchamianie kamery…');status.textContent='Ładowanie MediaPipe';
   try{
    if(!navigator.mediaDevices?.getUserMedia)throw Error('Kamera wymaga HTTPS i zgodnej przeglądarki.');
    await full();await keepAwake();
-   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30}}});
+   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:face,width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30}}});
    video.srcObject=stream;await video.play();
    const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
    const {FilesetResolver,PoseLandmarker}=await import(base+'/vision_bundle.mjs');
    const files=await FilesetResolver.forVisionTasks(base+'/wasm');
    const options={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.55,minPosePresenceConfidence:.55,minTrackingConfidence:.55};
-   try{detector=await PoseLandmarker.createFromOptions(files,options)}catch{options.baseOptions.delegate='CPU';detector=await PoseLandmarker.createFromOptions(files,options)}
-   lastVideo=-1;calibrate();
+   try{detector=await PoseLandmarker.createFromOptions(files,options);delegate='GPU'}catch{options.baseOptions.delegate='CPU';detector=await PoseLandmarker.createFromOptions(files,options);delegate='CPU'}
+   lastVideo=-1;lastFrame=0;lastInfer=0;diagnosticError='';calibrate();
   }catch(e){stopCamera();setMode('menu');show('Nie udało się uruchomić kamery',String(e.message||e)+' • Spróbuj w Chrome, zezwól na kamerę lub włącz tryb testowy.','Spróbuj ponownie');status.textContent='Błąd kamery';}finally{busy=false;}
  }
+ function startPersonal(){calibrationIndex=0;calibrationAt=performance.now();calibrationSamples=[];setMode('personal');show('Kalibracja ruchów 1/4',steps[0][1]+' • 5 sekund.');}
+ function advancePersonal(now){const step=steps[calibrationIndex];const ok=motion.tune(step[0],calibrationSamples);lastGesture=ok?'Próg '+step[0]+' zapisany':'Próg domyślny: '+step[0];lastGestureAt=now;calibrationIndex++;calibrationSamples=[];calibrationAt=now;if(calibrationIndex===steps.length){setMode('ready');show('Gotowi do startu?','Kalibracja zakończona. Wróć na środek i unieś obie ręce.','Start');}else show('Kalibracja ruchów '+(calibrationIndex+1)+'/4',steps[calibrationIndex][1]+' • 5 sekund.');}
  function startRun(){game=createGame();if(cameraMode&&Number.isInteger(pose.lane))game.g.lane=pose.lane;keys.clear();setMode('playing');status.textContent=cameraMode?'Kamera • lokalne AI':'Tryb testowy';}
  function pause(){setMode('paused');show('Pauza','Odpocznij. Upewnij się, że masz wolne miejsce przed telewizorem.','Wznów');}
  function resume(){if(cameraMode&&!pose.visible){setMode('lost');show('Wróć do kadru','Pokaż całą sylwetkę. Gra wznowi się automatycznie.');return;}setMode('playing');}
@@ -34,6 +38,9 @@ import {createGame,createMotion} from './engine.mjs';
  $('demo').onclick=async()=>{if(busy)return;cameraMode=false;await full();await keepAwake();startRun();};
  $('back').onclick=()=>{if(!busy)home();};$('pause').onclick=pause;$('full').onclick=full;
  $('recal').onclick=()=>{if(cameraMode&&!busy)calibrate();};
+ $('personal').onclick=startPersonal;
+ $('diagnostic').onclick=()=>{diagnostics=!diagnostics;$('diagnostic').setAttribute('aria-pressed',String(diagnostics));setMode(mode);};
+ $('camSelect').onchange=e=>{face=e.target.value;mirror=face==='user';video.style.transform=mirror?'scaleX(-1)':'none';};
  function keyAction(k){
   if(k==='ArrowLeft'||k==='a')game.action('left');
   if(k==='ArrowRight'||k==='d')game.action('right');
@@ -43,24 +50,26 @@ import {createGame,createMotion} from './engine.mjs';
  addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Escape','p','j','w','a','s','d','Shift'].includes(e.key))e.preventDefault();if(e.repeat)return;keys.add(e.key);if(e.key==='p'||e.key==='Escape'){if(mode==='playing')pause();else if(mode==='paused')resume();return;}if(mode==='playing'&&!cameraMode)keyAction(e.key);});
  addEventListener('keyup',e=>keys.delete(e.key));addEventListener('blur',()=>keys.clear());
  for(const el of document.querySelectorAll('[data-key]')){const k=el.dataset.key;el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);keys.add(k);keyAction(k);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,()=>keys.delete(k));}
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing'){hiddenPause=true;pause();}else if(!document.hidden){keepAwake();if(hiddenPause){hiddenPause=false;}}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing'){hiddenPause=true;pause();}else if(!document.hidden){if(mode!=='menu')keepAwake();if(hiddenPause){hiddenPause=false;}}});
  function detect(now){
   if(!detector||video.readyState<2||now-lastDetect<42||video.currentTime===lastVideo)return;
   lastDetect=now;lastVideo=video.currentTime;
   try{
-   const r=detector.detectForVideo(video,now);pose=motion.update(r.landmarks?.[0],now,video.videoWidth/video.videoHeight,mirror);
+   const t0=performance.now();const r=detector.detectForVideo(video,now);const elapsed=performance.now()-t0;inferMs=inferMs?inferMs*.8+elapsed*.2:elapsed;if(lastInfer){const fps=1000/Math.max(1,now-lastInfer);inferFps=inferFps?inferFps*.85+fps*.15:fps;}lastInfer=now;const landmarks=r.landmarks?.[0];pose=motion.update(landmarks,now,video.videoWidth/video.videoHeight,mirror);drawSkeleton(landmarks);if(pose.events.length){lastGesture=pose.events.join(' / ');lastGestureAt=now;}
    if(pose.visible)lastFrame=now;
    $('calbar').style.width=(pose.progress*100)+'%';
    guide.textContent=!pose.visible?'Pokaż głowę, biodra, kolana i stopy w kadrze.':pose.ready?'Gotowe! Unieś obie ręce nad głowę.':'Nie ruszaj się • kalibracja '+Math.round(pose.progress*100)+'%';
    if(mode==='calibrating'&&pose.ready){setMode('ready');show('Gotowi do startu?','Biegnij w miejscu, przesuń się w lewo/prawo, skocz lub schyl się. Unieś obie ręce, aby zacząć.','Start');readySince=now;}
-   if(mode==='ready'&&pose.events.includes('hands'))startRun();
+   if(mode==='personal'){const seconds=(now-calibrationAt)/1000;if(seconds>1&&pose.full&&pose.metrics)calibrationSamples.push(pose.metrics[steps[calibrationIndex][0]]);$('calbar').style.width=Math.min(100,seconds/5*100)+'%';guide.textContent=steps[calibrationIndex][1]+' • '+Math.max(0,Math.ceil(5-seconds))+' s';if(seconds>=5)advancePersonal(now);}
+   else if(mode==='ready'&&pose.events.includes('hands'))startRun();
    else if(mode==='playing'){
     if(pose.visible&&Number.isInteger(pose.lane))game.g.lane=pose.lane;
     for(const a of pose.events)if(a!=='left'&&a!=='right')game.action(a==='hands'?'jet':a);
    }else if(mode==='lost'&&pose.visible){resume();}
    status.textContent=pose.visible?'AI • '+(pose.ready?'sylwetka OK':'kalibracja'):'AI • poza kadrem';
-  }catch(e){if(mode==='playing'||mode==='calibrating'||mode==='ready'){setMode('paused');show('Problem z rozpoznawaniem',String(e.message||e),'Wznów');}}
+  }catch(e){diagnosticError=String(e.message||e);pose.visible=false;if(['playing','calibrating','ready','personal'].includes(mode)){setMode('paused');show('Problem z rozpoznawaniem',String(e.message||e),'Wznów');}}
  }
+ function drawSkeleton(p){if(preview.hidden)return;const c=$('skeleton'),w=c.width=video.videoWidth||640,h=c.height=video.videoHeight||480,d=c.getContext('2d');if(!p)return;d.strokeStyle='#4de2bf';d.fillStyle='#ffdc6b';d.lineWidth=3;const good=i=>p[i]&&(p[i].visibility??1)>.55;const x=i=>(mirror?1-p[i].x:p[i].x)*w,y=i=>p[i].y*h;for(const [a,b] of [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]])if(good(a)&&good(b)){d.beginPath();d.moveTo(x(a),y(a));d.lineTo(x(b),y(b));d.stroke();}for(let i=0;i<p.length;i++)if(good(i)){d.beginPath();d.arc(x(i),y(i),4,0,Math.PI*2);d.fill();}}
  // Perspective renderer: original procedural graphics, no copied assets.
  const W=1280,H=720, horizon=236, focal=610, camY=5.0, camZ=7, laneW=2.3;
  function P(x,y,z){const d=Math.max(.4,z+camZ);return [W/2+x*focal/d,horizon+(camY-y)*focal/d];}
@@ -132,7 +141,8 @@ import {createGame,createMotion} from './engine.mjs';
     if(game.g.ended)ended();
    }
   }
-  const g=game.g;$('score').textContent=Math.floor(g.score);$('distance').textContent=Math.floor(g.distance)+' m';$('coins').textContent=g.coins;$('hearts').textContent='♥'.repeat(g.hp)+'♡'.repeat(3-g.hp);$('jet').textContent=g.jet>0?'JET '+g.jet.toFixed(1)+' s':'JET ×'+g.charge;$('pace').style.width=(100*g.pace)+'%';$('touch').hidden=cameraMode||mode!=='playing';$('recal').hidden=!cameraMode||!['ready','paused','lost','ended'].includes(mode);
+  if(diagnostics&&cameraMode){const m=pose.metrics||{},th=pose.thresholds||{};$('diag').textContent=delegate+' • '+Math.round(inferFps)+' FPS • '+Math.round(inferMs)+' ms\n'+video.videoWidth+'×'+video.videoHeight+' • '+(pose.full?'cała sylwetka':pose.visible?'częściowa sylwetka':'brak sylwetki')+'\nTor '+(pose.lane??0)+' | tempo '+Math.round((pose.pace||0)*100)+'% | unik '+(pose.duck?'TAK':'—')+'\nGest: '+(now-lastGestureAt<4000?lastGesture:'—')+'\nSkok '+(m.jump||0).toFixed(2)+' / '+(th.jump||0).toFixed(2)+' • unik '+(m.duck||0).toFixed(2)+' / '+(th.duck||0).toFixed(2)+(diagnosticError?'\n'+diagnosticError:'');}
+  const g=game.g;$('score').textContent=Math.floor(g.score);$('distance').textContent=Math.floor(g.distance)+' m';$('coins').textContent=g.coins;$('hearts').textContent='♥'.repeat(g.hp)+'♡'.repeat(3-g.hp);$('jet').textContent=g.jet>0?'JET '+g.jet.toFixed(1)+' s':'JET ×'+g.charge;$('pace').style.width=(100*g.pace)+'%';$('touch').hidden=cameraMode||mode!=='playing';$('recal').hidden=!cameraMode||!['ready','paused','lost','ended','personal'].includes(mode);
   draw(now);
  }
  home();requestAnimationFrame(frame);
