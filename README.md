@@ -1,6 +1,6 @@
 # MOVE — Rail Rush
 
-**v0.3.0 | Railway visuals, sound and arcade feedback** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v0.4.0 | Missions, power-ups and rewards** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
@@ -15,6 +15,13 @@ An original three-lane railway runner controlled with your body. The phone runs 
 7. For troubleshooting without camera, choose **Tryb testowy**: touch arrows or keyboard left/right/up/down, J for jetpack and P/Escape for pause. Test mode moves automatically.
 
 Three lives, brief invulnerability after a hit, increasing speed, distance, coins, score and a local best score. Loss of full-body tracking pauses the run. The game attempts fullscreen, orientation lock and screen wake lock where supported.
+
+## New in v0.4.0
+
+- Three difficulty presets: easy (4 lives, slower pace, wider spacing), normal (3 lives), hard (2 lives, faster pace and more double obstacles). The selection is remembered locally.
+- Automatic power-ups on collection: magnet (10 s, coins across lanes), shield (15 s or one blocked collision), double points (12 s). Jetpack remains gesture-activated.
+- Five missions per run: 200 m, 30 coins, 10 jumps, 12 passed obstacles and two jetpack activations. Each grants bonus points once. Current mission and active power-up timers appear in the HUD.
+- Completed camera-mode runs contribute to lifetime distance, coins, missions and per-difficulty best scores. Four achievements, three unlockable colored trail effects plus the default appearance. Test mode does not update persistent rewards. No server, purchase or account. Old v0.3 global best scores are not imported into difficulty-specific records.
 
 ## New in v0.3.0
 
@@ -42,6 +49,7 @@ GitHub Pages: Settings → Pages → Build and deployment → **Deploy from a br
 - `app.mjs`: Canvas perspective railway renderer, camera via getUserMedia, MediaPipe Tasks Vision 0.10.21 (GPU with CPU fallback), lifecycle, fullscreen and input.
 - `index.html`: landscape-first UI.
 - `audio.mjs`: original Web Audio synthesis, no assets.
+- `progress.mjs`: local lifetime progression and selectable trail rewards.
 - `test.mjs`: deterministic simulation and synthetic landmark smoke tests. Run `node test.mjs`.
 
 Camera frames are processed on the phone and are not uploaded by the app. Screen mirroring is handled by the phone/TV; the calibration preview is visible on the mirrored screen. Internet access is currently needed to load third-party MediaPipe assets; this release does not provide a fully offline installer. No analytics, account or game server is implemented.
@@ -57,6 +65,6 @@ The implementation and graphics are original; no source files or assets were cop
 
 ## Known limitations and next steps
 
-The camera, real-world gestures, mobile performance and actual TV mirroring latency have not yet been validated on hardware. Synthetic tests do not establish gesture accuracy with real players. Full-body framing is required during play. This prototype is a web game, not a native APK. Next priorities: physical device tuning (especially running vs. jumping and crouching), real-camera tuning of diagnostics and personalized calibration, offline model packaging, gameplay progression, additional power-ups and games.
+The camera, real-world gestures, mobile performance and actual TV mirroring latency have not yet been validated on hardware. Synthetic tests do not establish gesture accuracy with real players. Full-body framing is required during play. This prototype is a web game, not a native APK. Next priorities: physical device tuning (especially running vs. jumping and crouching), real-camera tuning of diagnostics and personalized calibration, offline model packaging, multiple player profiles, offline installation and additional games.
 
 License: MIT.
