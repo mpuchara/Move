@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createRenderer} from './renderer.mjs';
 import {makeSnapshot,createClockSync,createSnapshotBuffer} from './sync.mjs';
 import {createFrameGate} from './pose-pipeline.mjs';
-import {createMenuGestures} from './menu-gestures.mjs';
+import {createMenuGestures,createReadyStart,startArmsRaised} from './menu-gestures.mjs';
 import {createSports,createSportsMotion} from './sports.mjs';
 import {createPerformance,simulationSteps,frameTiming} from './performance.mjs';
 import {createProgress,recordClass,recordLabel,recordText,cleanRecordBook,putRecord,validRecordKey} from './progress.mjs';
@@ -137,5 +137,13 @@ q=sensitive.update(p.map(v=>({...v,x:v.x-.035})),1883,16/9);check(q.lane===1,'RC
 q=sensitive.update(p,1916,16/9);check(q.lane===0,'RC13 center returns');
 q=sensitive.update(p.map(v=>({...v,y:v.y-.025})),1949,16/9);check(q.events.includes('jump'),'RC13 small jump accepted');for(const e of q.events)if(e==='jump')avatar.action(e);avatar.step(.05);check(avatar.g.y>.3,'RC13 jump moves avatar');
 const noJump=createMotion();for(let t=0;t<1800;t+=33)noJump.update(p,t);noJump.update(p,1815);const single=p.map((v,i)=>({...v,y:v.y-([25,27].includes(i)?.07:0)}));check(!noJump.update(single,1848).events.includes('jump'),'RC13 one leg does not jump');
+}
+{
+const gate=createReadyStart();let result;for(let t=0;t<5000;t+=50)result=gate.update(t,true,false);check(!result.start&&result.seconds===1,'RC14 countdown not early');check(gate.update(5000,true,false).start,'RC14 automatic start without gesture');check(!gate.update(5050,true,true).start,'RC14 start one shot');
+gate.reset();for(let t=0;t<=1000;t+=50)result=gate.update(t,true,t>=500);check(!gate.update(1050,false,true).start,'RC14 invalid pose blocks start');
+for(let t=1100;t<1550;t+=50)result=gate.update(t,true,true);check(!result.start,'RC14 gesture hold not early');check(gate.update(1550,true,true).start,'RC14 fast gesture start');
+gate.reset();gate.update(0,true,false);gate.update(500,true,false);check(gate.update(550,true,false).seconds===5,'RC14 stalled clock resets countdown');
+const raised=p.map(v=>({...v}));raised[15].y=.22;raised[16].y=.22;check(startArmsRaised(raised),'RC14 wrists above shoulders suffice');raised[15].visibility=.1;raised[13].y=.2;check(startArmsRaised(raised),'RC14 clipped wrist uses elbow');check(!startArmsRaised(p),'RC14 neutral arms not start gesture');
+const snap=makeSnapshot({seq:1,mode:'ready',rail:createGame().g,startIn:3,startBlock:'pose'});check(snap.startIn===3&&snap.startBlock==='pose','RC14 TV countdown and blocker');
 }
 console.log(n+' assertions passed');
