@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createMenuGestures} from './menu-gestures.mjs';
 import {createSports,createSportsMotion} from './sports.mjs';
 import {createPerformance,simulationSteps} from './performance.mjs';
 import {createProgress} from './progress.mjs';
@@ -72,4 +73,10 @@ const arm=createSportsMotion(),guard=Array.from({length:33},()=>({x:.5,y:.5,visi
 arm.update(guard,1000,1,false);let sp=arm.update(guard,1050,1,false);check(sp.zones.includes(0)&&sp.zones.includes(2),'left and right upper hand zones');
 const strike=guard.map(v=>({...v}));strike[13].x=.37;strike[13].y=.28;strike[15].x=.28;strike[15].y=.28;sp=arm.update(strike,1100,1,false);check(sp.punches.includes(0),'arm extension gesture');sp=arm.update(strike,1150,1,false);check(!sp.punches.length,'held extension not repeated');arm.update([],1200);sp=arm.update(strike,1250,1,false);check(!sp.punches.length,'no punch on tracking reacquisition');
 const fp=createProfiles(null);check(fp.recordSport(1,'boxing','hard',{score:320,hit:3}),'record sport');check(fp.slots[1].sports.boxing.best.hard===320&&fp.slots[0].sports.boxing.best.hard===0,'sport records isolated');check(createProfiles(fp.serialize()).slots[1].sports.boxing.hits===3,'sport records persist');check(!fp.recordSport(1,'invalid','hard',{score:100}),'reject invalid game');
+const mg=createMenuGestures();const neutral=Array.from({length:33},()=>({x:.5,y:.5,visibility:1}));for(const [i,x,y] of [[0,.5,.15],[11,.44,.28],[12,.56,.28],[23,.46,.51],[24,.54,.51],[15,.42,.45],[16,.58,.45]])Object.assign(neutral[i],{x,y});
+const both=neutral.map(v=>({...v}));both[15].y=.06;both[16].y=.06;
+const one=neutral.map(v=>({...v}));one[15].y=.06;
+const crossed=neutral.map(v=>({...v}));crossed[15].x=.53;crossed[16].x=.47;crossed[15].y=crossed[16].y=.36;
+let time=0;function hold(p,ms){const found=[];for(let i=0;i<ms;i+=50){time+=50;const r=mg.update(p,time,1,false);if(r.gesture)found.push(r.gesture);}return found;}
+check(!hold(both,1500).length,'held initial pose locked');hold(neutral,100);check(!hold(both,500).length,'short gesture ignored');check(hold(both,600).join()==='confirm','confirm dwell');check(!hold(both,2000).length,'one gesture per hold');check(!hold(one,1500).length,'direct gesture switch locked');hold(neutral,100);check(hold(one,1050).join()==='left','single hand selection');hold(neutral,100);check(!hold(crossed,1000).length,'pause requires longer hold');check(hold(crossed,500).join()==='pause','cross wrists pause');hold(neutral,100);hold(both,500);hold([],100);check(!hold(both,1500).length,'tracking gap requires neutral');hold(neutral,100);check(hold(both,1050).join()==='confirm','rearm after dropout');hold(neutral,100);hold(both,500);time+=500;check(!hold(both,1500).length,'timestamp gap invalidates gesture');mg.reset();check(!hold(both,1500).length,'mode reset blocks carried gesture');
 console.log(n+' assertions passed');
