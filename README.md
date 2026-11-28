@@ -1,16 +1,16 @@
 # MOVE — Rail Rush
 
-**v1.0.0-rc.5 | TV hands-free release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v1.0.0-rc.6 | TV hands-free release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
-## Android APK (v1.0.0-rc.5 development build)
+## Android APK (v1.0.0-rc.6 development build)
 
 CI uses Ubuntu 24.04 with the runner's installed Android command-line tools. It installs SDK 35 and build-tools 35.0.0 directly; the deprecated SDK `tools` package is not requested.
 
-[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.5-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
+[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.6-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
 
-The app uses an Android Activity and isolated WebView (no INTERNET permission), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
+The app uses an Android Activity and isolated WebView (INTERNET permission for the opt-in LAN receiver), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
 
 Build locally (JDK 17, Gradle 8.9, Android SDK 35, Node/npm, curl, Python 3):
 ```bash
@@ -20,6 +20,12 @@ gradle -p android :app:assembleDebug
 ```
 
 See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistribution terms and set up a stable private signing key before production distribution.
+
+## RC6 MOVE Sync (experimental, Android APK)
+
+Enable TV settings → Uruchom odbiornik. Open the full local HTTP address on the TV browser on the same Wi-Fi/Ethernet LAN. Start a game on the phone after connection. No account or internet service is used; Android INTERNET permission is now required for the local server. The game WebView remains restricted to its packaged origin. Receiver is read-only, scoped to a random session URL, serves only allow-listed assets and game snapshots, and stops when the app is backgrounded or the user disables it. Use a trusted LAN: HTTP is not encrypted, and anyone with the URL can view the game state. No profile names, histories, camera images or landmarks are included. Audio remains on phone. Browser-only edition retains Smart View.
+
+Phone runs the authoritative simulation. Receiver polls at a target 20 Hz, renders using shared renderer and interpolates between snapshots using server-clock offset estimated from request RTT. No extrapolation; stale screen after 700 ms and phone pauses after receiver disconnects (if connected when run began). Initial LAN mode uses a provisional 70 ms presentation allowance plus local input margin; reported RTT and interpolation buffer are NOT measured motion-to-photon latency. No rollback or display-clock feedback yet. Older TV browsers and client-isolated Wi-Fi may not work. Physical latency and compatibility need testing.
 
 ## RC5 motion pipeline
 
@@ -49,7 +55,7 @@ Remaining audit items: actual model/hardware accuracy (A03), separate record pol
 
 - Browser integration smoke test in Android CI: all three demos, synthetic gestures through a real browser's fake video camera, navigation, and local record isolation. This is not a real pose-model accuracy test.
 - Startup watchdog and actionable camera permission/availability errors. Camera tracks are disabled when the page is hidden and resumed when visible. A disconnected camera returns to the game menu; the interrupted run is abandoned.
-- APK CI verifies package version and lack of INTERNET permission, in addition to signature and packaged assets. A successful workflow exposes the installable APK in its Artifacts section.
+- APK CI verifies package version and expected INTERNET permission, in addition to signature and packaged assets. A successful workflow exposes the installable APK in its Artifacts section.
 
 ## Hands-free controls (introduced in v1.0.0-rc.1)
 

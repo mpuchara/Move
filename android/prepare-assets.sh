@@ -6,7 +6,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 rm -rf "$DEST"
 mkdir -p "$DEST/mediapipe"
-for f in index.html app.mjs engine.mjs audio.mjs progress.mjs profiles.mjs performance.mjs sports.mjs menu-gestures.mjs pose-pipeline.mjs pose-worker.js LICENSE; do
+for f in index.html app.mjs engine.mjs audio.mjs progress.mjs profiles.mjs performance.mjs sports.mjs menu-gestures.mjs pose-pipeline.mjs pose-worker.js renderer.mjs sync.mjs receiver.html receiver.mjs LICENSE; do
   cp "$ROOT/$f" "$DEST/$f"
 done
 npm pack --ignore-scripts --pack-destination "$TMP" @mediapipe/tasks-vision@0.10.21
@@ -24,7 +24,7 @@ cp "$ROOT/android/THIRD_PARTY_NOTICES.txt" "$DEST/THIRD_PARTY_NOTICES.txt"
 python3 - "$DEST" <<'PY'
 import pathlib, sys, zipfile
 root = pathlib.Path(sys.argv[1])
-required = ['index.html','app.mjs','engine.mjs','audio.mjs','progress.mjs','profiles.mjs','performance.mjs','sports.mjs','menu-gestures.mjs','pose-pipeline.mjs','pose-worker.js','mediapipe/vision_bundle.mjs','mediapipe/wasm/vision_wasm_internal.js','mediapipe/wasm/vision_wasm_internal.wasm','mediapipe/wasm/vision_wasm_nosimd_internal.js','mediapipe/wasm/vision_wasm_nosimd_internal.wasm','mediapipe/pose_landmarker_lite.task']
+required = ['index.html','app.mjs','engine.mjs','audio.mjs','progress.mjs','profiles.mjs','performance.mjs','sports.mjs','menu-gestures.mjs','pose-pipeline.mjs','pose-worker.js','renderer.mjs','sync.mjs','receiver.html','receiver.mjs','mediapipe/vision_bundle.mjs','mediapipe/wasm/vision_wasm_internal.js','mediapipe/wasm/vision_wasm_internal.wasm','mediapipe/wasm/vision_wasm_nosimd_internal.js','mediapipe/wasm/vision_wasm_nosimd_internal.wasm','mediapipe/pose_landmarker_lite.task']
 for rel in required:
     p = root / rel
     if not p.is_file() or p.stat().st_size == 0:

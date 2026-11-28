@@ -64,28 +64,28 @@ jobs:
       - name: Verify APK contents and signature
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/MOVE-1.0.0-rc.5-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/MOVE-1.0.0-rc.5-test.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/MOVE-1.0.0-rc.6-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/MOVE-1.0.0-rc.6-test.apk
           python3 - <<'PY'
           import zipfile
-          with zipfile.ZipFile('dist/MOVE-1.0.0-rc.5-test.apk') as apk:
+          with zipfile.ZipFile('dist/MOVE-1.0.0-rc.6-test.apk') as apk:
               names = set(apk.namelist())
-              required = ['assets/index.html','assets/app.mjs','assets/engine.mjs','assets/profiles.mjs','assets/performance.mjs','assets/sports.mjs','assets/menu-gestures.mjs','assets/pose-pipeline.mjs','assets/pose-worker.js','assets/mediapipe/vision_bundle.mjs','assets/mediapipe/wasm/vision_wasm_internal.wasm','assets/mediapipe/pose_landmarker_lite.task']
+              required = ['assets/index.html','assets/app.mjs','assets/engine.mjs','assets/profiles.mjs','assets/performance.mjs','assets/sports.mjs','assets/menu-gestures.mjs','assets/pose-pipeline.mjs','assets/pose-worker.js','assets/renderer.mjs','assets/sync.mjs','assets/receiver.html','assets/receiver.mjs','assets/mediapipe/vision_bundle.mjs','assets/mediapipe/wasm/vision_wasm_internal.wasm','assets/mediapipe/pose_landmarker_lite.task']
               for name in required:
                   assert name in names, name
           print('Offline APK contents verified')
           PY
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging dist/MOVE-1.0.0-rc.5-test.apk | tee dist/APK-INFO.txt
-          grep -q "versionName='1.0.0-rc.5'" dist/APK-INFO.txt
-          if grep -q "uses-permission: name='android.permission.INTERNET'" dist/APK-INFO.txt; then exit 1; fi
-          (cd dist && sha256sum MOVE-1.0.0-rc.5-test.apk > SHA256SUMS.txt)
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging dist/MOVE-1.0.0-rc.6-test.apk | tee dist/APK-INFO.txt
+          grep -q "versionName='1.0.0-rc.6'" dist/APK-INFO.txt
+          grep -q "uses-permission: name='android.permission.INTERNET'" dist/APK-INFO.txt
+          (cd dist && sha256sum MOVE-1.0.0-rc.6-test.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: MOVE-1.0.0-rc.5-test
+          name: MOVE-1.0.0-rc.6-test
           path: dist/
           if-no-files-found: error
           retention-days: 30
       - name: Installation instructions
         run: |
           echo '### MOVE Android test package' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Download **MOVE-1.0.0-rc.5-test** from Artifacts below, unzip and install the APK. SHA256SUMS.txt and APK-INFO.txt are included.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Download **MOVE-1.0.0-rc.6-test** from Artifacts below, unzip and install the APK. SHA256SUMS.txt and APK-INFO.txt are included.' >> "$GITHUB_STEP_SUMMARY"

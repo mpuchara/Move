@@ -25,6 +25,20 @@ public final class MainActivity extends Activity {
     private WebView web;
     private PermissionRequest pendingCamera;
     private boolean cameraDialog;
+    private LanSyncServer lan;
+    private synchronized void stopLan(){if(lan!=null){lan.close();lan=null;}}
+    private final class SyncBridge {
+        @android.webkit.JavascriptInterface public String start(){synchronized(MainActivity.this){stopLan();try{
+            java.net.InetAddress address=null;
+            java.util.Enumeration<java.net.NetworkInterface> interfaces=java.net.NetworkInterface.getNetworkInterfaces();
+            while(interfaces.hasMoreElements()){java.net.NetworkInterface ni=interfaces.nextElement();if(!ni.isUp()||ni.isLoopback()||!(ni.getName().startsWith("wlan")||ni.getName().startsWith("eth")))continue;
+                java.util.Enumeration<java.net.InetAddress> addresses=ni.getInetAddresses();while(addresses.hasMoreElements()){java.net.InetAddress a=addresses.nextElement();if(a instanceof java.net.Inet4Address&&a.isSiteLocalAddress()){address=a;break;}}if(address!=null)break;}
+            if(address==null)return "";lan=new LanSyncServer(address,name->getAssets().open(name),android.os.SystemClock::elapsedRealtime);return lan.url();
+        }catch(Exception e){stopLan();return "";}}}
+        @android.webkit.JavascriptInterface public void stop(){stopLan();}
+        @android.webkit.JavascriptInterface public boolean connected(){synchronized(MainActivity.this){return lan!=null&&lan.connected();}}
+        @android.webkit.JavascriptInterface public void publish(String json){synchronized(MainActivity.this){if(lan!=null)lan.publish(json);}}
+    }
 
     private static boolean trusted(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost())
@@ -68,6 +82,7 @@ public final class MainActivity extends Activity {
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.getSettings().setMediaPlaybackRequiresUserGesture(true);
+        web.addJavascriptInterface(new SyncBridge(), "MoveSync");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -131,6 +146,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         if (web != null && !cameraDialog) {
+            stopLan();
             web.evaluateJavascript("window.dispatchEvent(new Event('move-native-pause'))", null);
             web.onPause();
         }
@@ -151,6 +167,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        stopLan();
         if (pendingCamera != null) { pendingCamera.deny(); pendingCamera = null; }
         if (web != null) {
             web.stopLoading();

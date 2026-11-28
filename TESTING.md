@@ -1,14 +1,21 @@
-# MOVE 1.0.0-rc.5 — hardware acceptance checklist
+# MOVE 1.0.0-rc.6 — hardware acceptance checklist
 
 This is a release candidate. Logic tests and mock integration do not establish device compatibility.
 
 ## Installation
 - [ ] Android Actions workflow succeeds at the commit under test, including Chromium smoke test.
-- [ ] Download the artifact MOVE-1.0.0-rc.5-test, unpack ZIP, compare SHA-256, install APK.
+- [ ] Download the artifact MOVE-1.0.0-rc.6-test, unpack ZIP, compare SHA-256, install APK.
 - [ ] Open app; confirm version, landscape, four profiles and three games.
 - [ ] Enable Wi-Fi / Smart View and mirror full phone screen to TV.
 - [ ] Grant camera permission; verify denied permission yields an actionable error and retry. Disconnect/revoke camera and verify graceful recovery.
 - [ ] With internet disabled (Wi-Fi enabled only for local mirroring if required), start camera and all three games. Confirm local model loads.
+
+## RC6 MOVE Sync
+- [ ] Android: enable LAN receiver; TV opens full session URL on same network with internet disconnected.
+- [ ] Compare all three games, outfits, score, menus and pause between screens; sound remains on phone.
+- [ ] Record RTT, buffer, dropped connection; unplug TV network and confirm phone pauses, receiver stale overlay.
+- [ ] Restart receiver after backgrounding; old URL must fail. Check no images, landmarks or profile names in payload.
+- [ ] Compare action-to-TV latency against Smart View with external high-speed video. Do not equate RTT with display latency.
 
 ## RC5 motion pipeline
 - [ ] CI real packaged-model smoke passes; log actual Worker/Main backend. Blank-frame inference is not a human gesture accuracy test.
