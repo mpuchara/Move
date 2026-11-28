@@ -1,0 +1,45 @@
+# MOVE — Rail Rush
+
+**v0.1.0 | First playable web prototype** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+
+An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
+
+## Start (Android / Samsung)
+
+1. Connect the phone and TV to the same network and enable screen mirroring (Samsung Smart View or a compatible mirroring receiver). Use screen mirroring, not video casting or DeX.
+2. Open the HTTPS game URL in Chrome and rotate the phone to landscape.
+3. Put the phone on a stable stand below the TV, front camera facing the player. Keep your entire body, including head, hands and feet, in frame. Clear the space around you.
+4. Choose **Uruchom kamerę** and grant camera access. The first launch downloads MediaPipe WASM and its pose model.
+5. Stand still in the middle for calibration. Raise both hands above your head to start. Lower hands before raising them again.
+6. Run in place to move; pace slows when you stop. Shift your body left/right into the corresponding lane, jump over low hurdles, crouch under gates, avoid trains and collect coins. Pick up a turquoise jetpack and raise both hands to activate seven seconds of flight.
+7. For troubleshooting without camera, choose **Tryb testowy**: touch arrows or keyboard left/right/up/down, J for jetpack and P/Escape for pause. Test mode moves automatically.
+
+Three lives, brief invulnerability after a hit, increasing speed, distance, coins, score and a local best score. Loss of full-body tracking pauses the run. The game attempts fullscreen, orientation lock and screen wake lock where supported.
+
+## Deployment
+
+GitHub Pages: Settings → Pages → Build and deployment → **Deploy from a branch** → **main**, **/(root)** → Save. GitHub provides HTTPS, which is required for camera access. Alternatively serve locally with `python3 -m http.server 8000` and open `http://localhost:8000` on the same computer. Plain HTTP over a LAN IP will not allow camera access on typical browsers.
+
+## Architecture
+
+- `engine.mjs`: independent runner simulation, obstacle/coin generation, collision handling, motion calibration and gesture detector.
+- `app.mjs`: Canvas perspective railway renderer, camera via getUserMedia, MediaPipe Tasks Vision 0.10.21 (GPU with CPU fallback), lifecycle, fullscreen and input.
+- `index.html`: landscape-first UI.
+- `test.mjs`: deterministic simulation and synthetic landmark smoke tests. Run `node test.mjs`.
+
+Camera frames are processed on the phone and are not uploaded by the app. Screen mirroring is handled by the phone/TV; the calibration preview is visible on the mirrored screen. Internet access is currently needed to load third-party MediaPipe assets; this release does not provide a fully offline installer. No analytics, account or game server is implemented.
+
+## Design references
+
+The implementation and graphics are original; no source files or assets were copied from the following projects. Their documented design approaches informed this prototype:
+
+- [Pose Runner](https://github.com/Chuyuyan/webcam-pose-runner) (MIT): calibration, normalized pose signals, gesture debouncing, clear coin routes, forgiving collisions and tracking-loss pause.
+- [Neon Dash](https://github.com/Pandey-Shishir/neon-dash) (MIT): motion-driven pace through alternating knee lifts and body-relative thresholds. This release uses standing calibration rather than its eight-pose personalized calibration.
+- [MoveIt](https://github.com/PlotterOtterGames/moveit): separation of motion recognition and game logic, gesture start and synthetic tests. No license was confirmed, so no code or assets were reused.
+- [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js): third-party runtime and model.
+
+## Known limitations and next steps
+
+The camera, real-world gestures, mobile performance and actual TV mirroring latency have not yet been validated on hardware. Synthetic tests do not establish gesture accuracy with real players. Full-body framing is required during play. This prototype is a web game, not a native APK. Next priorities: physical device tuning (especially running vs. jumping and crouching), diagnostics and personalized calibration, offline model packaging, richer scenery, audio, progression and additional games.
+
+License: MIT.
