@@ -175,7 +175,7 @@ import {createPerformance,simulationSteps,frameTiming,createTvQuality} from './p
    if(cameraMode&&(now-lastFrame>400||(sport?now-lastFullFrame>450:!pose.usable&&now-lastFullFrame>450))){menuGestures.reset();setMode('lost');show('Wróć do kadru','Gra zatrzymana. Ustaw się tak, by kamera widziała całą sylwetkę.');}
    else{
     if(sport){const zones=cameraMode&&pose.full&&now-lastFullFrame<250?sportPose.zones:cameraMode?[]:[...keys].filter(k=>/^[1-6]$/.test(k)).map(k=>Number(k)-1);if(!cameraMode)sportPose={punches:[],zones};for(const part of simulationSteps(dt))sport.step(part,{zones});for(const event of sport.drainEvents())audio.play(event.type);if(sport.g.ended)ended();}else{
-    const input={pace:cameraMode?(pose.usable&&now-lastFrame<300?pose.pace:0):1,duck:cameraMode?(now-lastFrame<250&&pose.duck):keys.has('ArrowDown')||keys.has('s')};for(const part of simulationSteps(dt)){game.step(part,input);if(game.g.ended)break;if(cameraMode&&now-lastFullFrame<250&&isActiveMotion(pose,game.g))activeSeconds+=part;}
+    const input={pace:cameraMode?(pose.usable&&now-lastFrame<300?pose.pace:0):1,duck:cameraMode?(now-lastFrame<250&&pose.duck):keys.has('ArrowDown')||keys.has('s')};for(const part of simulationSteps(dt)){game.step(part,input);if(game.g.ended)break;if(cameraMode&&now-lastFrame<250&&isActiveMotion(pose,game.g))activeSeconds+=part;}
     feedback(dt,now);if(game.g.ended)ended();}
    }
   }

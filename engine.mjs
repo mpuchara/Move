@@ -5,7 +5,7 @@ export const MISSIONS=[{id:'distance',label:'Przebiegnij 200 m',field:'distance'
 export const ROOF_HEIGHT=3.34;
 // Compatibility-mode tolerances are bounded in both time and world distance.
 export const MAX_LATE_TRAVEL=2.5, PICKUP_EXIT=-3.0;
-export function isActiveMotion(pose, g){return !!(pose?.visible&&pose.full&&(pose.pace>.15||g.duck||(!g.grounded&&!g.jet&&g.vy>0)));}
+export function isActiveMotion(pose, g){return !!(pose?.visible&&(pose.full||pose.usable)&&(pose.pace>.15||g.duck||(!g.grounded&&!g.jet&&g.vy>0)));}
 // TV mirroring latency is measured externally, not inferred from FPS.
 export function reactionAllowance(tvMs=0,inferMs=0,poseFps=0){const tv=Number.isFinite(tvMs)?Math.max(0,Math.min(600,tvMs)):0;if(!tv)return 0;const ai=Number.isFinite(inferMs)?Math.max(0,inferMs):0,frame=Number.isFinite(poseFps)&&poseFps>0?500/poseFps:25;return Math.min(750,Math.round(tv+Math.max(50,Math.min(150,ai+frame+25))));}
 export function tunnelAt(distance){const phase=((distance%780)+780)%780;return phase>=575&&phase<690;}
@@ -97,7 +97,7 @@ export function createGame(random=Math.random,difficulty='normal',allowanceMs=0)
 
 export function createMotion(){
  const defaults={lane:.19,jump:.065,duck:.28,run:.050};
- let thresholds={...defaults},base=null,samples=[],start=0,prev=null,lane=0,lastJump=-1e9,duckStart=null,handsStart=null,handsLatched=false,lastStep=-1e9,lastLeg=0,pace=0,lastSeen=null,jumpArmed=true,duck=false,legAt=-1e9,partialSince=null,lastReliable=-1e9,filteredLane=0,lastAlternating=0,stepInterval=430,noiseFloor=.035;
+ let thresholds={...defaults},base=null,samples=[],start=0,prev=null,lane=0,lastJump=-1e9,duckStart=null,handsStart=null,handsLatched=false,lastStep=-1e9,lastLeg=0,pace=0,lastSeen=null,jumpArmed=true,duck=false,legAt=-1e9,partialSince=null,lastReliable=-1e9,filteredLane=0,quietSince=null,stepInterval=430,noiseFloor=.035;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const percentile=(xs,p)=>{const a=xs.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?a[Math.floor((a.length-1)*p)]:0;};
  function tune(kind,values){
@@ -107,7 +107,7 @@ export function createMotion(){
   if(!cfg)return false;
   thresholds[kind]=clamp(v*cfg[0],kind==='run'?Math.max(cfg[1],noiseFloor):cfg[1],cfg[2]);return true;
  }
- function reset(){base=null;samples=[];start=0;prev=null;lane=0;lastJump=-1e9;duckStart=null;handsStart=null;handsLatched=false;lastStep=-1e9;lastLeg=0;pace=0;lastSeen=null;jumpArmed=true;duck=false;legAt=-1e9;partialSince=null;lastReliable=-1e9;filteredLane=0;lastAlternating=0;stepInterval=430;noiseFloor=.035;thresholds={...defaults};}
+ function reset(){base=null;samples=[];start=0;prev=null;lane=0;lastJump=-1e9;duckStart=null;handsStart=null;handsLatched=false;lastStep=-1e9;lastLeg=0;pace=0;lastSeen=null;jumpArmed=true;duck=false;legAt=-1e9;partialSince=null;lastReliable=-1e9;filteredLane=0;quietSince=null;stepInterval=430;noiseFloor=.035;thresholds={...defaults};}
  function update(p,t,aspect=16/9,mirror=true,world=null){
   const visible=(i,min=.55)=>p?.[i]&&Number.isFinite(p[i].x)&&Number.isFinite(p[i].y)&&(p[i].visibility??1)>min&&p[i].x>.015&&p[i].x<.985&&p[i].y>.015&&p[i].y<.985;
   const upper=[0,11,12,23,24].every(i=>visible(i)),knees=[25,26].every(i=>visible(i,base ? .40 : .55)),ankles=[27,28].every(i=>visible(i,base ? .40 : .55)),legs=knees&&ankles,full=upper&&[25,26,27,28].every(i=>visible(i));
@@ -115,7 +115,7 @@ export function createMotion(){
   if(reliable){lastReliable=t;partialSince=null;}else if(partialSince===null)partialSince=t;
   const grace=!!base&&upper&&t-lastReliable<=240;
   if(!upper||(!base&&!full)||(!lower&&!grace)){
-   if(!base){samples=[];start=0;}prev=null;duckStart=null;handsStart=null;handsLatched=true;duck=false;pace=0;lastLeg=0;lastAlternating=0;jumpArmed=false;
+   if(!base){samples=[];start=0;}prev=null;duckStart=null;handsStart=null;handsLatched=true;duck=false;pace=0;lastLeg=0;quietSince=null;jumpArmed=false;
    return {ready:!!base,visible:false,full:false,usable:false,progress:0,pace:0,duck:false,events:[],lane};
   }
   const x=i=>(mirror?1-p[i].x:p[i].x)*aspect,y=i=>p[i].y,avg=(a,b)=>(a+b)/2;
@@ -162,14 +162,15 @@ export function createMotion(){
   if(valid&&reliable&&!duck&&t-lastJump>220&&leg&&leg!==lastLeg&&t-lastStep>95){
    const interval=t-lastStep;
    if(lastLeg===0||leg!==lastLeg){
-    if(interval<1600&&lastLeg!==0){stepInterval=clamp(stepInterval*.55+interval*.45,150,850);lastAlternating=t;const cadence=clamp(430/stepInterval,.55,1);pace=Math.max(pace,pace*.25+cadence*.75);}
-    else if(interval>1600)pace=Math.max(pace,.46);
+    if(interval<1600&&lastLeg!==0){stepInterval=clamp(stepInterval*.55+interval*.45,150,850);const cadence=clamp(430/stepInterval,.55,1);pace=Math.max(pace,pace*.25+cadence*.75);}
+    else if(lastLeg===0)pace=Math.max(pace,.46);
     lastStep=t;lastLeg=leg;legAt=t;
    }
   }
   const hold=clamp(stepInterval*2.25,850,1500);
   if(t-lastStep>hold)pace=Math.max(0,pace-(valid?dt:0)*2.5);
-  if(t-lastStep>1800){pace=0;lastLeg=0;}
+  if(t-lastStep>1800)pace=0;
+  if(reliable&&!leg&&k<r*.55&&f<r*.55){if(quietSince===null)quietSince=t;if(t-quietSince>=650&&pace<.05)lastLeg=0;}else quietSince=null;
   if(duck||t-lastJump<160)pace=Math.max(0,pace-(valid?dt:0)*.35);
   // A short occlusion holds the previous pace but never manufactures a gesture.
   const hands=visible(15)&&visible(16)&&y(15)<y(0)-.025&&y(16)<y(0)-.025;
