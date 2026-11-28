@@ -1,14 +1,15 @@
 // Short motion-controlled arcade games, independent of Rail Rush.
-export function createSports(kind='boxing',difficulty='normal',random=Math.random){
+export function createSports(kind='boxing',difficulty='normal',random=Math.random,allowanceMs=0){
+ const grace=Number.isFinite(allowanceMs)?Math.max(0,Math.min(.75,allowanceMs/1000)):0;
  const boxing=kind==='boxing',limit=30,rate={easy:1.9,normal:1.55,hard:1.18}[difficulty]||1.55;
  const g={kind,score:0,seconds:limit,hit:0,miss:0,combo:0,maxCombo:0,target:null,ended:false,notice:'',noticeTime:0};
  let wait=.65,previous=-1,events=[];
  function emit(type){events.push({type});}
- function spawn(){let zone=Math.floor(random()*(boxing?2:6));if(zone===previous)zone=(zone+1)%(boxing?2:6);previous=zone;g.target={zone,age:0,limit:rate};}
+ function spawn(){let zone=Math.floor(random()*(boxing?2:6));if(zone===previous)zone=(zone+1)%(boxing?2:6);previous=zone;g.target={zone,age:0,limit:rate,grace};}
  function success(){g.hit++;g.combo++;g.maxCombo=Math.max(g.combo,g.maxCombo);g.score+=100+Math.min(5,g.combo-1)*20;g.target=null;wait=.34;g.notice=boxing?'CELNY CIOS!':'OBRONA!';g.noticeTime=.65;emit('coin');}
  function fail(){g.miss++;g.combo=0;g.target=null;wait=.34;g.notice=boxing?'Następny cel!':'GOL!';g.noticeTime=.65;emit('hit');}
  function action(a){if(g.ended||!g.target)return false;const zone=typeof a==='number'?a:-1;if(zone!==g.target.zone)return false;if(!boxing&&g.target.age<g.target.limit*.63)return false;success();return true;}
- function step(dt,input={}){if(g.ended||!Number.isFinite(dt)||dt<=0)return;dt=Math.min(.05,dt);g.seconds=Math.max(0,g.seconds-dt);g.noticeTime=Math.max(0,g.noticeTime-dt);if(g.seconds<=1e-8){g.seconds=0;g.ended=true;g.target=null;emit('end');return;}if(g.target){g.target.age+=dt;if(!boxing&&input.zones?.includes(g.target.zone))action(g.target.zone);if(g.target&&g.target.age>=g.target.limit)fail();}else{wait-=dt;if(wait<=0)spawn();}}
+ function step(dt,input={}){if(g.ended||!Number.isFinite(dt)||dt<=0)return;dt=Math.min(.05,dt);g.seconds=Math.max(0,g.seconds-dt);g.noticeTime=Math.max(0,g.noticeTime-dt);if(g.seconds<=1e-8){g.seconds=0;g.ended=true;g.target=null;emit('end');return;}if(g.target){g.target.age+=dt;if(!boxing&&input.zones?.includes(g.target.zone))action(g.target.zone);if(g.target&&g.target.age>=g.target.limit+grace)fail();}else{wait-=dt;if(wait<=0)spawn();}}
  return {g,step,action,drainEvents:()=>events.splice(0)};
 }
 
