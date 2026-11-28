@@ -1,12 +1,12 @@
 # MOVE — Rail Rush
 
-**v1.0.0-rc.1 | TV hands-free release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v1.0.0-rc.2 | TV hands-free release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
-## Android APK (v1.0.0-rc.1 development build)
+## Android APK (v1.0.0-rc.2 development build)
 
-[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.1-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
+[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.2-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
 
 The app uses an Android Activity and isolated WebView (no INTERNET permission), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
 
@@ -19,7 +19,13 @@ gradle -p android :app:assembleDebug
 
 See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistribution terms and set up a stable private signing key before production distribution.
 
-## New in v1.0.0-rc.1
+## New in v1.0.0-rc.2
+
+- Browser integration smoke test in Android CI: all three demos, synthetic gestures through a real browser's fake video camera, navigation, and local record isolation. This is not a real pose-model accuracy test.
+- Startup watchdog and actionable camera permission/availability errors. Camera tracks are disabled when the page is hidden and resumed when visible. A disconnected camera returns to the game menu; the interrupted run is abandoned.
+- APK CI verifies package version and lack of INTERNET permission, in addition to signature and packaged assets. A successful workflow exposes the installable APK in its Artifacts section.
+
+## Hands-free controls (introduced in v1.0.0-rc.1)
 
 After choosing a profile and game, enable the camera and stand in the calibration frame. Deliberate gestures allow subsequent play without touching the phone:
 - Ready: both hands above head for 0.9 s to start.
@@ -59,7 +65,7 @@ Lower both hands between commands. Incomplete tracking and interrupted samples c
 1. Connect the phone and TV to the same network and enable screen mirroring (Samsung Smart View or a compatible mirroring receiver). Use screen mirroring, not video casting or DeX.
 2. Open the HTTPS game URL in Chrome and rotate the phone to landscape.
 3. Put the phone on a stable stand below the TV, front camera facing the player. Keep your entire body, including head, hands and feet, in frame. Clear the space around you.
-4. Select one of four player profiles, then choose **Uruchom kamerę** and grant camera access. The first launch downloads MediaPipe WASM and its pose model.
+4. Select one of four player profiles, select a game, then choose **Uruchom kamerę** and grant camera access. The first launch downloads MediaPipe WASM and its pose model.
 5. Stand still in the middle for calibration. Optionally select **Kalibracja ruchów** for four guided exercises (side movement, jump, crouch, run), five seconds each. Move back to the middle and raise both hands above your head to start. Lower hands before raising them again.
 6. Run in place to move; pace slows when you stop. Shift your body left/right into the corresponding lane, jump over low hurdles, crouch under gates, avoid trains and collect coins. Pick up a turquoise jetpack and raise both hands to activate seven seconds of flight.
 7. For troubleshooting without camera, choose **Tryb testowy**: touch arrows or keyboard left/right/up/down, J for jetpack and P/Escape for pause. Test mode moves automatically.
@@ -112,7 +118,7 @@ GitHub Pages: Settings → Pages → Build and deployment → **Deploy from a br
 - `profiles.mjs`: four local player slots, profile customization, migration and bounded run history.
 - `test.mjs`: deterministic simulation and synthetic landmark smoke tests. Run `node test.mjs`.
 
-Camera frames are processed on the phone and are not uploaded by the app. Screen mirroring is handled by the phone/TV; the calibration preview is visible on the mirrored screen. Internet access is currently needed to load third-party MediaPipe assets; this release does not provide a fully offline installer. No analytics, account or game server is implemented.
+Camera frames are processed on the phone and are not uploaded by the app. Screen mirroring is handled by the phone/TV; the calibration preview is visible on the mirrored screen. The browser edition needs internet to load third-party MediaPipe assets. The Android workflow packages those assets locally, but a successful build and offline startup still require verification. No analytics, account or game server is implemented.
 
 ## Design references
 
