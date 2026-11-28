@@ -223,7 +223,7 @@ console.log(n+' assertions passed');
 {
  const perf=createPerformance('eco');check(poseTargetFps('playing',perf.settings(),8,'worker')===18,'RC22 honors Eco AI limit');
  perf.setMode('high');check(poseTargetFps('playing',perf.settings(),8,'worker')===30,'RC22 honors High AI limit');
- check(poseTargetFps('playing',perf.settings(),240,'main')===4,'RC22 synchronous CPU leaves UI time');
+ check(poseTargetFps('playing',perf.settings(),240,'main')===2,'RC22 synchronous CPU leaves UI time');
  check(poseTargetFps('paused',perf.settings(),8,'worker')===12,'RC22 idle AI limit');
  check(freshPose(1500,1000)&&!freshPose(1700,1000)&&!freshPose(1000,0),'RC22 shared freshness bounds');
  const guard=createRecoveryGuard(),first=guard.begin();guard.invalidate();check(!guard.current(first)&&guard.attempts===0,'RC22 stale restart invalidated on stop');

@@ -51,7 +51,7 @@ export function poseTargetFps(mode,quality,inferenceMs=0,backend='worker'){
  const cap=['paused','ended','games'].includes(mode)?12:Math.max(12,Math.min(30,quality?.poseFps||24));
  // Leave time for the UI when inference is synchronous; one in-flight frame for workers.
  const cost=Number.isFinite(inferenceMs)?Math.max(0,inferenceMs):0;
- return Math.max(4,Math.min(cap,Math.floor(1000/Math.max(1,cost*(backend==='main'?1.5:1.10)))));
+ return Math.max(2,Math.min(cap,Math.floor(1000/Math.max(1,cost*(backend==='main'?1.5:1.10)))));
 }
 export function createRecoveryGuard(){
  let epoch=0,attempt=0,firstGood=null;

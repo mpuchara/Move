@@ -23,7 +23,7 @@ See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistributio
 
 ## RC22 adaptive AI and recovery
 
-AI submission follows Eco/Balanced/High caps (18/24/30 FPS) and measured inference cost; synchronous CPU gets additional UI headroom. Shared freshness policy distinguishes sample age (520 ms), usable control (650 ms) and tracking timeout (900 ms); initial calibration still needs 12 stable samples; regular slow samples up to 550 ms apart are accepted, larger gaps restart calibration. Recovery requires two fresh usable poses, uses generation guards to discard outdated async results and measures actual camera video progression. Diagnostics include target AI FPS, actual render FPS and quality. Gameplay, art and speed remain unchanged. Device performance is not yet verified.
+AI submission follows Eco/Balanced/High caps (18/24/30 FPS) and measured inference cost; synchronous CPU gets additional UI headroom (down to 2 FPS in overload); a long render stall skips physics catch-up and only enters tracking-loss mode if the last control sample is no longer fresh. Such low inference rates are degraded operation, not adequate for reliable jumps. Shared freshness policy distinguishes sample age (520 ms), usable control (650 ms) and tracking timeout (900 ms); initial calibration still needs 12 stable samples; regular slow samples up to 550 ms apart are accepted, larger gaps restart calibration. Recovery requires two fresh usable poses, uses generation guards to discard outdated async results and measures actual camera video progression. Diagnostics include target AI FPS, actual render FPS and quality. Gameplay, art and speed remain unchanged. Device performance is not yet verified.
 
 ## RC21 voxel runner and faster traversal
 
