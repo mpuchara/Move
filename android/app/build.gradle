@@ -7,8 +7,8 @@ android {
         applicationId 'pl.move.railrush'
         minSdk 26
         targetSdk 34
-        versionCode 1014
-        versionName '1.0.0-rc.15'
+        versionCode 1015
+        versionName '1.0.0-rc.16'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
