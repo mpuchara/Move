@@ -1,12 +1,14 @@
 // MOVE Rail Rush – original implementation; design references in README.
 export function createGame(random=Math.random){
- const g={lane:0,x:0,y:0,vy:0,duck:false,pace:0,speed:0,distance:0,score:0,coins:0,hp:3,charge:0,jet:0,shield:0,objects:[],next:42,ended:false,notice:'',noticeTime:0};
+ const g={lane:0,x:0,y:0,vy:0,duck:false,pace:0,speed:0,distance:0,score:0,coins:0,hp:3,charge:0,jet:0,shield:0,objects:[],next:42,ended:false,notice:'',noticeTime:0,events:[],combo:0,maxCombo:0};
+ const emit=(type,extra={})=>{g.events.push({type,...extra});if(g.events.length>64)g.events.shift();};
+ function drainEvents(){return g.events.splice(0);}
  function action(a){
   if(g.ended)return;
   if(a==='left')g.lane=Math.max(-1,g.lane-1);
   if(a==='right')g.lane=Math.min(1,g.lane+1);
-  if(a==='jump'&&g.y<.03&&!g.duck&&!g.jet)g.vy=8.5;
-  if(a==='jet'&&g.charge>0&&!g.jet){g.charge--;g.jet=7;g.vy=0;g.notice='JETPACK!';g.noticeTime=2;}
+  if(a==='jump'&&g.y<.03&&!g.duck&&!g.jet&&g.vy<=0){g.vy=8.5;emit('jump');}
+  if(a==='jet'&&g.charge>0&&!g.jet){g.charge--;g.jet=7;g.vy=0;g.notice='JETPACK!';g.noticeTime=2;emit('jet');}
  }
  function spawn(z){
   const lanes=[-1,0,1], blocked=lanes[Math.floor(random()*3)],type=['train','hurdle','gate'][Math.floor(random()*3)];
@@ -22,27 +24,30 @@ export function createGame(random=Math.random){
   dt=Math.min(.05,Math.max(0,dt));
   g.duck=!!input.duck&&!g.jet&&g.y<.08;
   g.pace+=(Math.max(0,Math.min(1,input.pace||0))-g.pace)*Math.min(1,dt*4);
-  const target=g.pace*(10+Math.min(12,g.distance/150));
+  const target=g.jet>0?Math.max(14,g.pace*(10+Math.min(12,g.distance/150)))*1.20:g.pace*(10+Math.min(12,g.distance/150));
   g.speed+=(target-g.speed)*Math.min(1,dt*2.8);
   const d=g.speed*dt;g.distance+=d;g.score+=d;
   g.x+=(g.lane-g.x)*Math.min(1,dt*15);
   g.shield=Math.max(0,g.shield-dt);g.noticeTime=Math.max(0,g.noticeTime-dt);
-  if(g.jet>0){g.jet=Math.max(0,g.jet-dt);g.y+=(4.6-g.y)*Math.min(1,dt*6);}
+  if(g.jet>0){g.jet=Math.max(0,g.jet-dt);g.y+=(4.6-g.y)*Math.min(1,dt*6);if(!g.jet)emit('jetEnd');}
   else {g.vy-=22*dt;g.y+=g.vy*dt;if(g.y<=0){g.y=0;g.vy=0;}}
   while(g.next<g.distance+95){spawn(g.next);g.next+=25+random()*11;}
   for(const o of g.objects){
    const z=o.z-g.distance;
-   if(o.hit||Math.abs(g.x-o.lane)>.41)continue;
+   if(o.hit)continue;
+   const pickup=o.type==='coin'||o.type==='pack';
+   if(Math.abs(g.x-o.lane)>(g.jet&&pickup?1.15:.41))continue;
    if(o.type==='coin'||o.type==='pack'){
-    if(z<1.6&&z> -1.6&&(g.y<2.2||g.jet>0)){o.hit=true;if(o.type==='coin'){g.coins++;g.score+=10;}else{g.charge=Math.min(3,g.charge+1);g.notice='Jetpack gotowy • ręce w górę';g.noticeTime=2.5;}}
+    if(z<1.6&&z> -1.6&&(g.y<2.2||g.jet>0)){o.hit=true;if(o.type==='coin'){g.coins++;g.combo++;g.maxCombo=Math.max(g.maxCombo,g.combo);const points=10*Math.min(3,1+Math.floor(g.combo/5));g.score+=points;emit('coin',{lane:o.lane,points});}else{g.charge=Math.min(3,g.charge+1);g.notice='Jetpack gotowy • ręce w górę';g.noticeTime=2.5;emit('pack',{lane:o.lane});}}
    }else if(z<.8&&z+o.length>-.5){
     const clears=g.jet>0||(o.type==='hurdle'&&g.y>.65)||(o.type==='gate'&&g.duck)||(o.type==='train'&&g.y>3.1);
-    if(!clears&&!g.shield){g.hp--;g.shield=1.5;g.notice='Uważaj!';g.noticeTime=1.1;o.hit=true;g.ended=g.hp<=0;}
+    if(!clears&&!g.shield){g.hp--;g.combo=0;emit('hit');g.shield=1.5;g.notice='Uważaj!';g.noticeTime=1.1;o.hit=true;g.ended=g.hp<=0;if(g.ended)emit('end');}
    }
   }
+  for(const o of g.objects)if(o.type==='coin'&&!o.hit&&!o.missed&&o.z<g.distance-1.6){o.missed=true;g.combo=0;}
   g.objects=g.objects.filter(o=>o.z+o.length>g.distance-5&&!((o.type==='coin'||o.type==='pack')&&o.hit));
  }
- return {g,step,action};
+ return {g,step,action,drainEvents};
 }
 
 export function createMotion(){
