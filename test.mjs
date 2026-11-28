@@ -7,7 +7,7 @@ import {createSports,createSportsMotion} from './sports.mjs';
 import {createPerformance,simulationSteps,frameTiming,createTvQuality} from './performance.mjs';
 import {createProgress,recordClass,recordLabel,recordText,cleanRecordBook,putRecord,validRecordKey} from './progress.mjs';
 import {createProfiles,exportProfiles,importProfiles,BACKUP_LIMIT} from './profiles.mjs';
-import {createGame,createMotion,DIFFICULTIES,POWERUPS,MISSIONS,ROOF_HEIGHT,tunnelAt,reactionAllowance,isActiveMotion,MAX_LATE_TRAVEL,PICKUP_EXIT} from './engine.mjs';
+import {createGame,createMotion,createMotionTrace,DIFFICULTIES,POWERUPS,MISSIONS,ROOF_HEIGHT,tunnelAt,reactionAllowance,isActiveMotion,MAX_LATE_TRAVEL,PICKUP_EXIT} from './engine.mjs';
 let n=0;const check=(ok,name)=>{assert.ok(ok,name);n++;};
 const a=createGame(()=>.4);
 for(let i=0;i<120;i++)a.step(1/60,{pace:1});
@@ -170,4 +170,17 @@ console.log(n+' assertions passed');
  const kneeOnly=p.map((v,i)=>({...v,visibility:[27,28].includes(i)?0:1}));
  q=a.update(kneeOnly,1750);check(q.usable&&!q.full,'RC17 knees-only still usable');
  q=a.update([],1800);check(!q.usable&&!q.visible,'RC17 lost whole body stops');
+}
+
+{
+ const ctl=createMotion();for(let t=0;t<=1700;t+=50)ctl.update(p,t);
+ let q,jumps=0;
+ for(let t=1750;t<6500;t+=50){const leg=Math.floor((t-1750)/350)%2;const other=[25+1-leg,27+1-leg];const sample=p.map((v,i)=>({...v,y:v.y-([25+leg,27+leg].includes(i)?.023:0),visibility:other.includes(i)?0:1}));q=ctl.update(sample,t);jumps+=q.events.filter(x=>x==='jump').length;}
+ check(q.usable&&q.pace>.6&&jumps===0,'RC18 alternating one-visible-leg occlusion preserves cadence');
+ const trace=createMotionTrace(3,50);trace.sample(p,null,0,16/9,true,q,'playing');check(trace.count===0,'RC18 trace opt-in');trace.start();
+ for(let t=0;t<=200;t+=50)trace.sample(p,null,t,16/9,true,q,'playing');trace.stop();
+ const log=JSON.parse(trace.export());check(log.frames.length===3&&log.frames[0].t===100&&log.indices.length===11,'RC18 bounded trace ring');
+ check(log.frames.every(f=>f.p.length===11&&f.w.every(v=>v===null))&&!('image' in log.frames[0]),'RC18 numeric landmarks only');
+ trace.sample(p,null,250,16/9,true,q,'playing');check(trace.count===3,'RC18 trace stops');
+ const stale=createMotion();for(let t=0;t<=1700;t+=50)stale.update(p,t);stale.update(p,1750);const high=p.map(v=>({...v,y:v.y-.06}));check(!stale.update(high,2100).events.includes('jump'),'RC18 stalled frame cannot trigger jump');
 }

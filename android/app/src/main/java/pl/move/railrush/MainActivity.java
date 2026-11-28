@@ -51,11 +51,13 @@ public final class MainActivity extends Activity {
         if(web!=null)web.evaluateJavascript("window.dispatchEvent(new CustomEvent("+org.json.JSONObject.quote(name)+",{detail:"+org.json.JSONObject.quote(value)+"}))",null);
     }
     private final class BackupBridge {
-        @android.webkit.JavascriptInterface public void save(String data){runOnUiThread(()->{
+        @android.webkit.JavascriptInterface public void save(String data){saveJson(data,"MOVE-profile.json");}
+        @android.webkit.JavascriptInterface public void saveMotion(String data){saveJson(data,"MOVE-motion-trace.json");}
+        private void saveJson(String data,String title){runOnUiThread(()->{
             if(backupPicker||data==null||data.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>BACKUP_LIMIT){backupEvent("move-backup-status","Nieprawidłowa kopia lub otwarte okno plików.");return;}
             pendingBackup=data;backupPicker=true;try{
                 android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
-                i.addCategory(android.content.Intent.CATEGORY_OPENABLE);i.setType("application/json");i.putExtra(android.content.Intent.EXTRA_TITLE,"MOVE-profile.json");
+                i.addCategory(android.content.Intent.CATEGORY_OPENABLE);i.setType("application/json");i.putExtra(android.content.Intent.EXTRA_TITLE,title);
                 startActivityForResult(i,BACKUP_SAVE);
             }catch(Exception e){pendingBackup=null;backupPicker=false;backupEvent("move-backup-status","Nie można otworzyć wyboru miejsca zapisu.");}
         });}

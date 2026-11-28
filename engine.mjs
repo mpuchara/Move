@@ -110,8 +110,8 @@ export function createMotion(){
  function reset(){base=null;samples=[];start=0;prev=null;lane=0;lastJump=-1e9;duckStart=null;handsStart=null;handsLatched=false;lastStep=-1e9;lastLeg=0;pace=0;lastSeen=null;jumpArmed=true;duck=false;legAt=-1e9;partialSince=null;lastReliable=-1e9;filteredLane=0;quietSince=null;stepInterval=430;noiseFloor=.035;thresholds={...defaults};}
  function update(p,t,aspect=16/9,mirror=true,world=null){
   const visible=(i,min=.55)=>p?.[i]&&Number.isFinite(p[i].x)&&Number.isFinite(p[i].y)&&(p[i].visibility??1)>min&&p[i].x>.015&&p[i].x<.985&&p[i].y>.015&&p[i].y<.985;
-  const upper=[0,11,12,23,24].every(i=>visible(i)),knees=[25,26].every(i=>visible(i,base ? .40 : .55)),ankles=[27,28].every(i=>visible(i,base ? .40 : .55)),legs=knees&&ankles,full=upper&&[25,26,27,28].every(i=>visible(i));
-  const lower=knees||ankles,reliable=upper&&lower;
+  const upper=[0,11,12,23,24].every(i=>visible(i)),min=base ? .40 : .55,lk=visible(25,min),rk=visible(26,min),la=visible(27,min),ra=visible(28,min),knees=lk&&rk,ankles=la&&ra,legs=knees&&ankles,full=upper&&[25,26,27,28].every(i=>visible(i));
+  const singleLeft=lk&&la,singleRight=rk&&ra,lower=knees||ankles||singleLeft||singleRight,reliable=upper&&lower;
   if(reliable){lastReliable=t;partialSince=null;}else if(partialSince===null)partialSince=t;
   const grace=!!base&&upper&&t-lastReliable<=240;
   if(!upper||(!base&&!full)||(!lower&&!grace)){
@@ -127,32 +127,41 @@ export function createMotion(){
    if(samples.length&&t-samples[samples.length-1].at>250){samples=[];start=t;}
    const anchor=samples[0];
    if(anchor&&(Math.abs(hip-anchor.hip)>sh*.17||Math.abs(center-anchor.center)>sh*.20||Math.abs(sh-anchor.sh)>anchor.sh*.15)){samples=[];start=t;}
-   samples.push({hip,shoulder,center,sh,feet,leftFoot:y(27),rightFoot:y(28),kneeDiff:(y(25)-y(26))/sh,ankleDiff:(y(27)-y(28))/sh,flex,at:t});
-   if(t-start>=1500&&samples.length>=12){base={};for(const k of ['hip','shoulder','center','sh','feet','leftFoot','rightFoot','kneeDiff','ankleDiff'])base[k]=percentile(samples.map(v=>v[k]),.5);base.flex=samples.filter(v=>Number.isFinite(v.flex)).length>=8?percentile(samples.map(v=>v.flex),.5):null;noiseFloor=clamp(2.5*percentile(samples.map(v=>Math.max(Math.abs(v.kneeDiff-base.kneeDiff),Math.abs(v.ankleDiff-base.ankleDiff))),.9),.035,.10);thresholds.run=Math.max(defaults.run,noiseFloor);lastSeen=t;}
+   samples.push({hip,shoulder,center,sh,feet,leftFoot:y(27),rightFoot:y(28),leftKnee:y(25),rightKnee:y(26),kneeDiff:(y(25)-y(26))/sh,ankleDiff:(y(27)-y(28))/sh,flex,at:t});
+   if(t-start>=1500&&samples.length>=12){base={};for(const k of ['hip','shoulder','center','sh','feet','leftFoot','rightFoot','leftKnee','rightKnee','kneeDiff','ankleDiff'])base[k]=percentile(samples.map(v=>v[k]),.5);base.flex=samples.filter(v=>Number.isFinite(v.flex)).length>=8?percentile(samples.map(v=>v.flex),.5):null;noiseFloor=clamp(2.5*percentile(samples.map(v=>Math.max(Math.abs(v.kneeDiff-base.kneeDiff),Math.abs(v.ankleDiff-base.ankleDiff))),.9),.035,.10);thresholds.run=Math.max(defaults.run,noiseFloor);lastSeen=t;}
    return {ready:!!base,visible:true,full,usable:full,progress:Math.min(1,(t-start)/1500),pace:0,duck:false,events:[],lane};
   }
   const events=[],s=base.sh,rise=(base.hip-hip)/s,footRise=(base.feet-feet)/s,drop=Math.max((hip-base.hip)/s,(shoulder-base.shoulder)/s),off=(center-base.center)/s,lean=(avg(x(11),x(12))-center)/s;
-  const rawLane=off+clamp(lean,-.65,.65)*.95;
+  const rawLane=off+clamp(lean,-.65,.65)*(pace>.25?.58:.95);
   // Speed-adaptive smoothing: small jitter is suppressed, deliberate moves pass almost immediately.
   const laneDelta=Math.abs(rawLane-filteredLane);filteredLane+= (rawLane-filteredLane)*(laneDelta>.16?.92:laneDelta>.07?.65:.28);if(Math.abs(rawLane)<.045)filteredLane=rawLane;const lateral=filteredLane;
   const dt=prev?(t-prev.t)/1000:0,valid=dt>.008&&dt<.25&&lastSeen!==null&&t-lastSeen<300;
   const vy=valid?(rise-prev.rise)/dt:0,shoulderRise=(base.shoulder-shoulder)/s,bothFeet=ankles?Math.min((base.leftFoot-y(27))/s,(base.rightFoot-y(28))/s):0;
-  if(!valid){jumpArmed=false;handsStart=null;duckStart=null;}
+  if(!valid){jumpArmed=false;handsStart=null;duckStart=null;duck=false;}
+  // Returning after a stalled capture must not convert stale motion into a fresh gesture.
+  if(!valid&&prev&&dt>=.25){pace=0;lastLeg=0;lastStep=-1e9;quietSince=null;}
   if(rise<.065&&(!ankles||footRise<.065)&&valid&&reliable)jumpArmed=true;
   const diff=knees?(y(25)-y(26))/s-(base.kneeDiff||0):0,ankle=ankles?(y(27)-y(28))/s-(base.ankleDiff||0):0;
   // Alternating knees, ankles and optional 3D flexion vote for a step; no single noisy joint owns pace.
   const k=Math.abs(diff),f=Math.abs(ankle),r=thresholds.run,flexDelta=flex!==null&&base.flex!==null?flex-base.flex:0;
   const kneeVote=k>=r?Math.sign(diff):0,footVote=f>=Math.max(.035,r*.72)?Math.sign(ankle):0,flexVote=Math.abs(flexDelta)>=Math.max(.07,r*1.6)?-Math.sign(flexDelta):0;
-  const coherent=kneeVote&&kneeVote===footVote,leg=coherent?kneeVote:k>=r*1.25?kneeVote:f>=r*1.30?footVote:(kneeVote||footVote)&&flexVote===(kneeVote||footVote)?flexVote:0;
+  const coherent=kneeVote&&kneeVote===footVote;
+  let leg=coherent?kneeVote:k>=r*1.25?kneeVote:f>=r*1.30?footVote:(kneeVote||footVote)&&flexVote===(kneeVote||footVote)?flexVote:0;
+  // When one whole leg is occluded, measure the visible knee/ankle lift relative to hip, not image height.
+  const lift=(i,key)=>(base[key]-y(i))/s-rise;
+  if(!knees&&!ankles){if(singleLeft&&lift(25,'leftKnee')>r*1.25&&lift(27,'leftFoot')>r*.65)leg=-1;else if(singleRight&&lift(26,'rightKnee')>r*1.25&&lift(28,'rightFoot')>r*.65)leg=1;}
+  // World landmark knee flexion resolves steps toward the camera when image-space lift is weak.
+  if(!leg&&legs&&Math.abs(flexDelta)>.19&&Math.max(k,f)>r*.45)leg=flexVote;
   if(valid&&reliable){
    let target=lane;
    if(lateral< -thresholds.lane)target=-1;else if(lateral>thresholds.lane)target=1;else if(Math.abs(lateral)<thresholds.lane*.58)target=0;
    if(target!==lane){events.push(target>lane?'right':'left');lane=target;}
    const fastRise=vy>.22&&shoulderRise>thresholds.jump*.65;
    const bilateral=ankles&&bothFeet>.020&&footRise>.033&&Math.abs(ankle)<.38;
+   const runningJump=pace<.25||(!leg&&Math.abs(ankle)<.12&&bothFeet>Math.max(.035,thresholds.jump*.55))||(bothFeet>.16&&Math.abs(ankle)<.16);
    // If feet are hidden, require a stronger synchronous torso lift and neutral knees.
    const obscuredJump=!ankles&&knees&&rise>thresholds.jump*1.65&&shoulderRise>thresholds.jump*1.40&&vy>.75&&k<r*.8&&pace<.25;
-   if(jumpArmed&&t-lastJump>420&&rise>thresholds.jump&&(bilateral&&(fastRise||bothFeet>.09)||obscuredJump)){events.push('jump');lastJump=t;jumpArmed=false;duckStart=null;duck=false;}
+   if(jumpArmed&&t-lastJump>420&&rise>thresholds.jump&&(bilateral&&runningJump&&(fastRise||bothFeet>.09)||obscuredJump)){events.push('jump');lastJump=t;jumpArmed=false;duckStart=null;duck=false;}
   }
   const bothBent=ka!==null&&kb!==null&&ka<2.35&&kb<2.35;
   if((drop>thresholds.duck||(bothBent&&drop>thresholds.duck*.65))&&vy<.8&&t-lastJump>350){if(duckStart===null)duckStart=t;}
@@ -177,7 +186,25 @@ export function createMotion(){
   if(hands&&valid&&full){if(handsStart===null)handsStart=t;if(!handsLatched&&t-handsStart>=450){events.push('hands');handsLatched=true;}}
   else if(!hands){handsStart=null;handsLatched=false;}
   prev={t,rise};lastSeen=t;
-  return {ready:true,visible:true,full,usable:reliable||grace,progress:1,pace,duck,events,lane,metrics:{lane:lateral,jump:Math.max(0,rise),duck:Math.max(0,drop),run:Math.max(k,f,Math.abs(flexDelta)),footRise,bothFeet,vy,cadence:t-lastStep<hold?pace:0,stepInterval,lower:knees?(ankles?'both':'knees'):(ankles?'ankles':'hold')},thresholds:{...thresholds}};
+  return {ready:true,visible:true,full,usable:reliable||grace,progress:1,pace,duck,events,lane,metrics:{lane:lateral,jump:Math.max(0,rise),duck:Math.max(0,drop),run:Math.max(k,f,Math.abs(flexDelta)),footRise,bothFeet,vy,cadence:t-lastStep<hold?pace:0,stepInterval,lower:knees?(ankles?'both':'knees'):(ankles?'ankles':singleLeft?'left leg':singleRight?'right leg':'hold')},thresholds:{...thresholds}};
  }
  return {update,reset,tune,getThresholds:()=>({...thresholds})};
+}
+
+/** Explicitly enabled rolling pose trace; numeric coordinates only, no camera frames, profile or identifiers. */
+export function createMotionTrace(limit=720,minInterval=50){
+ const indices=[0,11,12,15,16,23,24,25,26,27,28],worldIndices=[23,24,25,26,27,28];
+ limit=Math.max(1,Math.min(720,Math.floor(limit)||720));minInterval=Math.max(40,minInterval);
+ let frames=[],on=false,last=-Infinity,origin=null;
+ const quant=(x)=>Number.isFinite(x)?Math.round(x*1000):null;
+ const pack=(p,ids)=>ids.map(i=>p?.[i]?[quant(p[i].x),quant(p[i].y),quant(p[i].z),quant(p[i].visibility??1)]:null);
+ function start(){frames=[];last=-Infinity;origin=null;on=true;}
+ function stop(){on=false;}
+ function sample(p,world,t,aspect,mirror,result,mode){
+  if(!on||!Number.isFinite(t)||t<last||t-last<minInterval&&!result?.events?.length)return;
+  if(origin===null)origin=t;last=t;
+  const frame={t:Math.round(t-origin),a:quant(aspect),m:mirror?1:0,mode,p:pack(p,indices),w:pack(world,worldIndices),lane:result?.lane??0,pace:quant(result?.pace),duck:!!result?.duck,full:!!result?.full,usable:!!result?.usable,events:[...(result?.events||[])]};
+  frames.push(frame);if(frames.length>limit)frames.shift();
+ }
+ return {start,stop,sample,get active(){return on;},get count(){return frames.length;},export(){return JSON.stringify({format:'move-motion-trace',version:1,scale:1000,indices,worldIndices,frames});}};
 }
