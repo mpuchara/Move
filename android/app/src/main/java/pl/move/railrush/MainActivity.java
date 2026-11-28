@@ -21,7 +21,9 @@ import java.util.Arrays;
 public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/assets/index.html";
-    private static final int CAMERA_REQUEST = 41;
+    private static final int CAMERA_REQUEST = 41, MOTION_PERMISSION = 44;
+    private final java.util.concurrent.ExecutorService motionWriter=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private String motionSession=""; private Uri motionUri; private java.io.File motionFile; private long motionWritten=0;
     private static final int BACKUP_SAVE=42, BACKUP_OPEN=43, BACKUP_LIMIT=512*1024;
     private String pendingBackup; private boolean backupPicker;
     private WebView web;
@@ -50,7 +52,56 @@ public final class MainActivity extends Activity {
     private void backupEvent(String name,String value){
         if(web!=null)web.evaluateJavascript("window.dispatchEvent(new CustomEvent("+org.json.JSONObject.quote(name)+",{detail:"+org.json.JSONObject.quote(value)+"}))",null);
     }
+    // Each session is a single UTF-8 JSON Lines file in public Downloads. All writes are serialized off the UI thread.
+    private void motionStatus(String session,long end,boolean ok,String message){
+        org.json.JSONObject value=new org.json.JSONObject();
+        try{value.put("session",session);value.put("end",end);value.put("ok",ok);value.put("message",message);}catch(org.json.JSONException ignored){}
+        runOnUiThread(()->backupEvent("move-motion-status",value.toString()));
+    }
+    private void appendMotionFile(String session,String json,long end){
+        try{
+            if(!session.matches("[A-Za-z0-9-]{15,80}")||json==null||json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>BACKUP_LIMIT)throw new IOException("Invalid trace");
+            org.json.JSONObject batch=new org.json.JSONObject(json);
+            if(!"move-motion-trace".equals(batch.optString("format")))throw new IOException("Invalid format");
+            org.json.JSONArray frames=batch.getJSONArray("frames");
+            if(frames.length()==0||frames.length()>720||frames.getJSONObject(frames.length()-1).getLong("seq")!=end)throw new IOException("Invalid batch");
+            boolean fresh=!session.equals(motionSession);
+            String name="MOVE-motion-"+session+".jsonl";
+            if(fresh){
+                motionSession="";motionUri=null;motionFile=null;motionWritten=0;
+                if(android.os.Build.VERSION.SDK_INT>=29){
+                    android.content.ContentValues values=new android.content.ContentValues();
+                    values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,name);
+                    values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"application/octet-stream");
+                    values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,android.os.Environment.DIRECTORY_DOWNLOADS);
+                    motionUri=getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+                    if(motionUri==null)throw new IOException("Cannot create download");
+                }else{
+                    if(checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED)throw new IOException("Storage permission missing");
+                    java.io.File dir=android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                    if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Downloads unavailable");
+                    motionFile=new java.io.File(dir,name);
+                    if(!motionFile.createNewFile())throw new IOException("File already exists");
+                }
+                motionSession=session;
+            }
+            // One line per complete batch. Sequence IDs allow deduplication if an I/O retry occurs.
+            if(end>motionWritten){
+                byte[] bytes=(batch.toString()+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                try(java.io.OutputStream out=motionUri!=null?getContentResolver().openOutputStream(motionUri,"wa"):new java.io.FileOutputStream(motionFile,true)){
+                    if(out==null)throw new IOException("No output");out.write(bytes);out.flush();
+                }
+                motionWritten=end;
+                if(motionFile!=null)android.media.MediaScannerConnection.scanFile(MainActivity.this,new String[]{motionFile.getAbsolutePath()},null,null);
+            }
+            motionStatus(session,end,true,"Pobrane/"+name);
+        }catch(Exception e){motionStatus(session,end,false,"Błąd zapisu do Pobranych: "+e.getClass().getSimpleName());}
+    }
     private final class BackupBridge {
+        @android.webkit.JavascriptInterface public boolean motionReady(){return android.os.Build.VERSION.SDK_INT>=29||checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)==PackageManager.PERMISSION_GRANTED;}
+        @android.webkit.JavascriptInterface public void requestMotionPermission(){if(android.os.Build.VERSION.SDK_INT<29)runOnUiThread(()->requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},MOTION_PERMISSION));}
+        @android.webkit.JavascriptInterface public void appendMotion(String session,String data,long end){if(session==null||data==null||data.length()>BACKUP_LIMIT||end<1)return;try{motionWriter.execute(()->appendMotionFile(session,data,end));}catch(java.util.concurrent.RejectedExecutionException ignored){}}
+
         @android.webkit.JavascriptInterface public void save(String data){saveJson(data,"MOVE-profile.json");}
         @android.webkit.JavascriptInterface public void saveMotion(String data){saveJson(data,"MOVE-motion-trace.json");}
         private void saveJson(String data,String title){runOnUiThread(()->{
@@ -172,6 +223,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == MOTION_PERMISSION) { immersive(); return; }
         if (code != CAMERA_REQUEST) return;
         cameraDialog = false;
         PermissionRequest request = pendingCamera;
@@ -218,6 +270,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        motionWriter.shutdown();
         stopLan();
         if (pendingCamera != null) { pendingCamera.deny(); pendingCamera = null; }
         if (web != null) {

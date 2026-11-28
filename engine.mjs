@@ -195,16 +195,26 @@ export function createMotion(){
 export function createMotionTrace(limit=720,minInterval=50){
  const indices=[0,11,12,15,16,23,24,25,26,27,28],worldIndices=[23,24,25,26,27,28];
  limit=Math.max(1,Math.min(720,Math.floor(limit)||720));minInterval=Math.max(40,minInterval);
- let frames=[],on=false,last=-Infinity,origin=null;
+ let frames=[],on=false,last=-Infinity,origin=null,sequence=0;
  const quant=(x)=>Number.isFinite(x)?Math.round(x*1000):null;
  const pack=(p,ids)=>ids.map(i=>p?.[i]?[quant(p[i].x),quant(p[i].y),quant(p[i].z),quant(p[i].visibility??1)]:null);
- function start(){frames=[];last=-Infinity;origin=null;on=true;}
+ function start(){frames=[];last=-Infinity;origin=null;sequence=0;on=true;}
  function stop(){on=false;}
  function sample(p,world,t,aspect,mirror,result,mode){
   if(!on||!Number.isFinite(t)||t<last||t-last<minInterval&&!result?.events?.length)return;
   if(origin===null)origin=t;last=t;
-  const frame={t:Math.round(t-origin),a:quant(aspect),m:mirror?1:0,mode,p:pack(p,indices),w:pack(world,worldIndices),lane:result?.lane??0,pace:quant(result?.pace),duck:!!result?.duck,full:!!result?.full,usable:!!result?.usable,events:[...(result?.events||[])]};
+  const frame={seq:++sequence,t:Math.round(t-origin),a:quant(aspect),m:mirror?1:0,mode,p:pack(p,indices),w:pack(world,worldIndices),lane:result?.lane??0,pace:quant(result?.pace),duck:!!result?.duck,full:!!result?.full,usable:!!result?.usable,events:[...(result?.events||[])]};
   frames.push(frame);if(frames.length>limit)frames.shift();
  }
- return {start,stop,sample,get active(){return on;},get count(){return frames.length;},export(){return JSON.stringify({format:'move-motion-trace',version:1,scale:1000,indices,worldIndices,frames});}};
+ return {start,stop,sample,get active(){return on;},get count(){return frames.length;},get sequence(){return sequence;},batch(after=0){return {format:'move-motion-trace',version:1,scale:1000,indices,worldIndices,frames:frames.filter(f=>f.seq>after)};},export(){return JSON.stringify({format:'move-motion-trace',version:1,scale:1000,indices,worldIndices,frames});}};
+}
+
+// Autosave only sends new samples; a failed write is retried on the next flush.
+export function createTraceAutosave(trace,write,interval=3000){
+ let sent=0,last=-Infinity,busy=false;
+ return {reset(){sent=0;last=-Infinity;busy=false;},flush(now,force=false){if(busy||trace.sequence<=sent||(!force&&now-last<interval))return false;
+ const batch=trace.batch(sent);if(!batch.frames.length)return false;
+ const end=batch.frames[batch.frames.length-1].seq;last=now;busy=true;
+ try{write(JSON.stringify(batch),end);}catch{busy=false;return false;}return true;},
+ ack(end,ok){if(ok&&Number.isSafeInteger(end))sent=Math.max(sent,end);busy=false;},get pending(){return trace.sequence>sent;}};
 }

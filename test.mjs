@@ -7,7 +7,7 @@ import {createSports,createSportsMotion} from './sports.mjs';
 import {createPerformance,simulationSteps,frameTiming,createTvQuality} from './performance.mjs';
 import {createProgress,recordClass,recordLabel,recordText,cleanRecordBook,putRecord,validRecordKey} from './progress.mjs';
 import {createProfiles,exportProfiles,importProfiles,BACKUP_LIMIT} from './profiles.mjs';
-import {createGame,createMotion,createMotionTrace,DIFFICULTIES,POWERUPS,MISSIONS,ROOF_HEIGHT,tunnelAt,reactionAllowance,isActiveMotion,MAX_LATE_TRAVEL,PICKUP_EXIT} from './engine.mjs';
+import {createGame,createMotion,createMotionTrace,createTraceAutosave,DIFFICULTIES,POWERUPS,MISSIONS,ROOF_HEIGHT,tunnelAt,reactionAllowance,isActiveMotion,MAX_LATE_TRAVEL,PICKUP_EXIT} from './engine.mjs';
 let n=0;const check=(ok,name)=>{assert.ok(ok,name);n++;};
 const a=createGame(()=>.4);
 for(let i=0;i<120;i++)a.step(1/60,{pace:1});
@@ -183,4 +183,16 @@ console.log(n+' assertions passed');
  check(log.frames.every(f=>f.p.length===11&&f.w.every(v=>v===null))&&!('image' in log.frames[0]),'RC18 numeric landmarks only');
  trace.sample(p,null,250,16/9,true,q,'playing');check(trace.count===3,'RC18 trace stops');
  const stale=createMotion();for(let t=0;t<=1700;t+=50)stale.update(p,t);stale.update(p,1750);const high=p.map(v=>({...v,y:v.y-.06}));check(!stale.update(high,2100).events.includes('jump'),'RC18 stalled frame cannot trigger jump');
+}
+
+{
+ const trace=createMotionTrace(720,50),writes=[],save=createTraceAutosave(trace,(json,end)=>writes.push({json:JSON.parse(json),end}));
+ trace.start();trace.sample(p,null,0,16/9,true,{events:[]},'playing');
+ check(save.flush(0)&&writes[0].end===1,'RC19 first sample saved immediately');
+ for(let t=50;t<=3000;t+=50)trace.sample(p,null,t,16/9,true,{events:[]},'playing');
+ check(!save.flush(3000),'RC19 one write in flight');save.ack(1,true);
+ check(save.flush(3000)&&writes[1].json.frames[0].seq===2&&writes[1].end===61,'RC19 append only new samples');
+ save.ack(61,false);check(save.flush(6000)&&writes[2].end===61,'RC19 failed append retries');
+ save.ack(61,true);trace.sample(p,null,3050,16/9,true,{events:[]},'playing');trace.stop();
+ check(save.flush(6100,true)&&writes[3].end===62,'RC19 final flush without waiting');save.ack(62,true);check(!save.pending,'RC19 all samples acknowledged');
 }
