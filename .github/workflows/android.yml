@@ -1,0 +1,64 @@
+name: Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '*.mjs'
+      - 'index.html'
+      - 'LICENSE'
+      - '.github/workflows/android.yml'
+permissions:
+  contents: read
+concurrency:
+  group: move-android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Web logic tests
+        run: |
+          for f in *.mjs; do node --check "$f"; done
+          node test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Bundle local game and pose AI
+        run: bash android/prepare-assets.sh
+      - name: Build test APK
+        run: gradle -p android :app:assembleDebug --no-daemon
+      - name: Verify APK contents and signature
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/MOVE-0.6.0-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/MOVE-0.6.0-test.apk
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('dist/MOVE-0.6.0-test.apk') as apk:
+              names = set(apk.namelist())
+              required = ['assets/index.html','assets/app.mjs','assets/engine.mjs','assets/profiles.mjs','assets/mediapipe/vision_bundle.mjs','assets/mediapipe/wasm/vision_wasm_internal.wasm','assets/mediapipe/pose_landmarker_lite.task']
+              for name in required:
+                  assert name in names, name
+          print('Offline APK contents verified')
+          PY
+          (cd dist && sha256sum MOVE-0.6.0-test.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MOVE-0.6.0-test
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
