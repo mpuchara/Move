@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createPerformance,simulationSteps} from './performance.mjs';
 import {createProgress} from './progress.mjs';
 import {createProfiles} from './profiles.mjs';
 import {createGame,createMotion,DIFFICULTIES,POWERUPS,MISSIONS} from './engine.mjs';
@@ -55,4 +56,5 @@ check(family.slots[1].seconds===96&&family.slots[1].jumps===12,'activity counter
 const restored=createProfiles(JSON.parse(JSON.stringify(family.serialize())),{runs:99});check(restored.slots[1].progress.best.hard===890&&restored.slots[1].history[0].distance===420,'profile reload');check(restored.slots[0].progress.runs===3,'legacy not reapplied');check(restored.slots[1].avatar==='🤖'&&restored.outfit(1).id==='space','customization reload');
 for(let i=0;i<35;i++)restored.record(2,result,'2026-11-28');check(restored.slots[2].history.length===30&&restored.slots[2].seconds===35*96,'history bounded without losing totals');
 restored.edit(2,{name:'',avatar:'invalid',outfit:'invalid'});check(restored.slots[2].name==='Gracz 3'&&restored.outfit(2).id==='classic','invalid customization sanitized');
+const perf=createPerformance();check(perf.settings().name==='Balanced','auto starts balanced');for(let i=1;i<200;i++)perf.sample(i*50,24,40);check(perf.settings().name==='Eco','sustained load lowers quality');for(let i=1;i<700;i++)perf.sample(10000+i*16.67,4,8);check(perf.settings().name==='High','sustained headroom increases quality');perf.setMode('high');for(let i=1;i<200;i++)perf.sample(i*50,24,40);check(perf.settings().name==='High','manual quality stable');perf.setMode('eco');check(perf.settings().scale===.625&&perf.settings().poseFps===18,'eco limits');perf.setMode('invalid');check(perf.stats().mode==='auto','invalid mode fallback');for(let i=1;i<200;i++)perf.sample(i*50,24,40,false);check(perf.settings().name==='Balanced','idle does not adapt');const sub=simulationSteps(.09);check(sub.length===4&&sub.every(v=>v<=.025)&&Math.abs(sub.reduce((a,b)=>a+b,0)-.09)<1e-8,'slow frame physics substeps');check(simulationSteps(2).reduce((a,b)=>a+b,0)<=.121,'stall catchup capped');check(simulationSteps(NaN).length===0&&simulationSteps(-1).length===0,'invalid time rejected');
 console.log(n+' assertions passed');
