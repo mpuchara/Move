@@ -83,20 +83,21 @@ h1{font-size:clamp(18px,5.6cqw,72px);line-height:.98;letter-spacing:-.055em;font
 #history{white-space:pre-wrap;text-align:left;font:clamp(9px,1.2cqw,15px)/1.5 system-ui;background:#10263e;padding:.6em;border-radius:8px;max-height:18cqh;overflow:auto}
 #profilePanel h2{font-size:1em;margin:.5em 0}
 #quality{pointer-events:auto;font:inherit;color:#eafaff;background:#224158;border:1px solid #6bacc05e;border-radius:8px;padding:.4em;max-width:100%}
+#roof{position:absolute;left:50%;top:30cqh;transform:translateX(-50%);color:#fff1b1;background:#10263ed9;border-radius:8px;padding:.4em .8em;font-size:clamp(10px,1.3cqw,16px);font-weight:850;white-space:nowrap}#roof:empty{display:none}
 </style>
 </head>
 <body>
 <main id="stage">
 <canvas id="scene" width="1280" height="720" aria-label="Gra Rail Rush"></canvas>
 <div id="overlay">
-<div id="top"><span id="brand">MOVE<span style="color:#49e2b9">.</span></span><span id="playerName"></span><span id="status">MOVE • v0.7.0</span><div><button id="sound" aria-label="Włącz lub wyłącz dźwięk" aria-pressed="true">♪</button> <button id="diagnostic" hidden aria-pressed="false" aria-label="Diagnostyka kamery">AI</button> <button id="pause" hidden aria-label="Pauza">Ⅱ</button> <button id="full" aria-label="Pełny ekran">⛶</button></div></div>
+<div id="top"><span id="brand">MOVE<span style="color:#49e2b9">.</span></span><span id="playerName"></span><span id="status">MOVE • v0.8.0</span><div><button id="sound" aria-label="Włącz lub wyłącz dźwięk" aria-pressed="true">♪</button> <button id="diagnostic" hidden aria-pressed="false" aria-label="Diagnostyka kamery">AI</button> <button id="pause" hidden aria-label="Pauza">Ⅱ</button> <button id="full" aria-label="Pełny ekran">⛶</button></div></div>
 <div id="hud" hidden>
 <div class="stat"><small>Punkty</small><b id="score">0</b></div>
 <div class="stat"><small>Dystans</small><b id="distance">0 m</b></div>
 <div class="stat"><small>Monety</small><b id="coins">0</b></div>
 <div class="stat"><small>Życia</small><b id="hearts">♥♥♥</b></div>
 <div class="stat"><small>Ręce w górę</small><b id="jet">JET ×0</b></div>
-<div id="zone"></div><div id="powerups"></div><div id="missionbox"><div id="mission"></div><div class="track"><i id="missionbar"></i></div></div><div id="combo"></div><div id="speed">TEMPO BIEGU<div class="track"><i id="pace"></i></div></div>
+<div id="zone"></div><div id="roof"></div><div id="powerups"></div><div id="missionbox"><div id="mission"></div><div class="track"><i id="missionbar"></i></div></div><div id="combo"></div><div id="speed">TEMPO BIEGU<div class="track"><i id="pace"></i></div></div>
 </div>
 <section id="panel" data-mode="menu">
 <div class="eyebrow">MOVE / Motion games</div>
