@@ -124,11 +124,11 @@ export function createMotion(){
   const ka=kneeAngle(23,25,27),kb=kneeAngle(24,26,28),flex=ka!==null&&kb!==null?(kb-ka)*.45:null;
   if(!base){
    if(!samples.length)start=t;
-   if(samples.length&&t-samples[samples.length-1].at>550){samples=[];start=t;}
+   if(samples.length&&t-samples[samples.length-1].at>250){samples=[];start=t;}
    const anchor=samples[0];
    if(anchor&&(Math.abs(hip-anchor.hip)>sh*.17||Math.abs(center-anchor.center)>sh*.20||Math.abs(sh-anchor.sh)>anchor.sh*.15)){samples=[];start=t;}
    samples.push({hip,shoulder,center,sh,feet,leftFoot:y(27),rightFoot:y(28),leftKnee:y(25),rightKnee:y(26),kneeDiff:(y(25)-y(26))/sh,ankleDiff:(y(27)-y(28))/sh,flex,at:t});
-   if(t-start>=1500&&samples.length>=8){base={};for(const k of ['hip','shoulder','center','sh','feet','leftFoot','rightFoot','leftKnee','rightKnee','kneeDiff','ankleDiff'])base[k]=percentile(samples.map(v=>v[k]),.5);base.flex=samples.filter(v=>Number.isFinite(v.flex)).length>=8?percentile(samples.map(v=>v.flex),.5):null;noiseFloor=clamp(2.5*percentile(samples.map(v=>Math.max(Math.abs(v.kneeDiff-base.kneeDiff),Math.abs(v.ankleDiff-base.ankleDiff))),.9),.035,.10);thresholds.run=Math.max(defaults.run,noiseFloor);lastSeen=t;}
+   if(t-start>=1500&&samples.length>=12){base={};for(const k of ['hip','shoulder','center','sh','feet','leftFoot','rightFoot','leftKnee','rightKnee','kneeDiff','ankleDiff'])base[k]=percentile(samples.map(v=>v[k]),.5);base.flex=samples.filter(v=>Number.isFinite(v.flex)).length>=8?percentile(samples.map(v=>v.flex),.5):null;noiseFloor=clamp(2.5*percentile(samples.map(v=>Math.max(Math.abs(v.kneeDiff-base.kneeDiff),Math.abs(v.ankleDiff-base.ankleDiff))),.9),.035,.10);thresholds.run=Math.max(defaults.run,noiseFloor);lastSeen=t;}
    return {ready:!!base,visible:true,full,usable:full,progress:Math.min(1,(t-start)/1500),pace:0,duck:false,events:[],lane};
   }
   const events=[],s=base.sh,rise=(base.hip-hip)/s,footRise=(base.feet-feet)/s,drop=Math.max((hip-base.hip)/s,(shoulder-base.shoulder)/s),off=(center-base.center)/s,lean=(avg(x(11),x(12))-center)/s;
@@ -201,7 +201,7 @@ export function createMotionTrace(limit=720,minInterval=50){
  function start(){frames=[];last=-Infinity;origin=null;sequence=0;on=true;}
  function stop(){on=false;}
  function sample(p,world,t,aspect,mirror,result,mode,extra=null){
-  if(!on||!Number.isFinite(t)||t<last||t-last<minInterval&&!result?.events?.length)return;
+  if(!on||!Number.isFinite(t)||t<last||t-last<minInterval&&!result?.events?.length&&!extra?.reason)return;
   if(origin===null)origin=t;last=t;
   const frame={seq:++sequence,t:Math.round(t-origin),a:quant(aspect),m:mirror?1:0,mode,p:pack(p,indices),w:pack(world,worldIndices),lane:result?.lane??0,pace:quant(result?.pace),duck:!!result?.duck,full:!!result?.full,usable:!!result?.usable,events:[...(result?.events||[])],...(extra?{health:extra}:{})};
   frames.push(frame);if(frames.length>limit)frames.shift();
