@@ -1,6 +1,6 @@
 # MOVE — Rail Rush
 
-**v0.2.0 | Motion calibration and diagnostics** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v0.3.0 | Railway visuals, sound and arcade feedback** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
@@ -15,6 +15,14 @@ An original three-lane railway runner controlled with your body. The phone runs 
 7. For troubleshooting without camera, choose **Tryb testowy**: touch arrows or keyboard left/right/up/down, J for jetpack and P/Escape for pause. Test mode moves automatically.
 
 Three lives, brief invulnerability after a hit, increasing speed, distance, coins, score and a local best score. Loss of full-body tracking pauses the run. The game attempts fullscreen, orientation lock and screen wake lock where supported.
+
+## New in v0.3.0
+
+- Three rotating railway environments every 260 m: green suburbs, urban station and golden hour.
+- Three train liveries, spinning and floating coins, detailed jetpack pickups, animated running/jump poses, particle effects and collision flash.
+- Original synthesized Web Audio effects for pickups, footsteps, jumping, jetpack activation, collisions and game over. Sound can be toggled and the preference is stored locally. No copyrighted audio assets or media downloads.
+- Coin streaks increase pickup points up to 3×; missing a coin or a collision breaks the streak. Jetpack flight lasts seven seconds, automatically moves forward and attracts nearby coins.
+- Perspective Canvas artwork remains procedural, not full polygonal 3D. No hardware FPS or audio latency measurement yet.
 
 ## Diagnostics (v0.2.0)
 
@@ -33,6 +41,7 @@ GitHub Pages: Settings → Pages → Build and deployment → **Deploy from a br
 - `engine.mjs`: independent runner simulation, obstacle/coin generation, collision handling, motion calibration and gesture detector.
 - `app.mjs`: Canvas perspective railway renderer, camera via getUserMedia, MediaPipe Tasks Vision 0.10.21 (GPU with CPU fallback), lifecycle, fullscreen and input.
 - `index.html`: landscape-first UI.
+- `audio.mjs`: original Web Audio synthesis, no assets.
 - `test.mjs`: deterministic simulation and synthetic landmark smoke tests. Run `node test.mjs`.
 
 Camera frames are processed on the phone and are not uploaded by the app. Screen mirroring is handled by the phone/TV; the calibration preview is visible on the mirrored screen. Internet access is currently needed to load third-party MediaPipe assets; this release does not provide a fully offline installer. No analytics, account or game server is implemented.
@@ -48,6 +57,6 @@ The implementation and graphics are original; no source files or assets were cop
 
 ## Known limitations and next steps
 
-The camera, real-world gestures, mobile performance and actual TV mirroring latency have not yet been validated on hardware. Synthetic tests do not establish gesture accuracy with real players. Full-body framing is required during play. This prototype is a web game, not a native APK. Next priorities: physical device tuning (especially running vs. jumping and crouching), real-camera tuning of diagnostics and personalized calibration, offline model packaging, richer scenery, audio, progression and additional games.
+The camera, real-world gestures, mobile performance and actual TV mirroring latency have not yet been validated on hardware. Synthetic tests do not establish gesture accuracy with real players. Full-body framing is required during play. This prototype is a web game, not a native APK. Next priorities: physical device tuning (especially running vs. jumping and crouching), real-camera tuning of diagnostics and personalized calibration, offline model packaging, gameplay progression, additional power-ups and games.
 
 License: MIT.
