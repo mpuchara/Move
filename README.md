@@ -1,12 +1,12 @@
 # MOVE — Rail Rush
 
-**v0.6.0 | Offline Android test build** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v0.7.0 | Adaptive performance and Android test build** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
-## Android APK (v0.6.0 development build)
+## Android APK (v0.7.0 development build)
 
-[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-0.6.0-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
+[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-0.7.0-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
 
 The app uses an Android Activity and isolated WebView (no INTERNET permission), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
 
@@ -18,6 +18,14 @@ gradle -p android :app:assembleDebug
 ```
 
 See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistribution terms and set up a stable private signing key before production distribution.
+
+## New in v0.7.0
+
+- Auto quality starts at Balanced, lowers quality after sustained overload and raises it after sustained headroom. Manual Eco / Standard / High overrides are saved on the device.
+- Render resolution targets: 800×450 / 1024×576 / 1280×720. Frame-rate caps: 30 / 45 / 60 FPS. Pose detection targets: 18 / 24 / 30 FPS, subject to camera, WebView and device speed.
+- Batched track geometry, fewer distant details in Eco, bounded particles, HUD refresh up to 10 Hz with unchanged text/width suppressed. Menus render at up to 8 FPS; pose inference stops outside camera-use modes and in hidden pages.
+- Slow frames use bounded physics substeps, reducing time lost during inference stalls. Catch-up capped at 120 ms for safety; long stalls still lose simulated time.
+- AI diagnostic panel shows measured render FPS and draw time in addition to inference FPS and time. These measure local processing only, not camera-to-TV or gesture-to-screen latency. No real-device power, thermal or latency benchmarks yet.
 
 ## Start (Android / Samsung)
 
