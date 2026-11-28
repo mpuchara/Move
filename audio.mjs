@@ -9,7 +9,9 @@ export function createAudio(){
  }
  function play(type){
   if(type==='coin'){tone(880,1100,.11,0,.24,'triangle');tone(1320,1760,.14,.055,.17,'sine');}
-  else if(type==='pack'){[392,523,659,784].forEach((f,i)=>tone(f,f*1.1,.16,i*.075,.18,'triangle'));}
+  else if(type==='mission'){[523,659,784,1047].forEach((f,i)=>tone(f,f,.21,i*.10,.18,'triangle'));}
+  else if(type==='block')tone(290,110,.25,0,.24,'triangle');
+  else if(type==='power'||type==='pack'){[392,523,659,784].forEach((f,i)=>tone(f,f*1.1,.16,i*.075,.18,'triangle'));}
   else if(type==='jump')tone(250,620,.13,0,.20,'triangle');
   else if(type==='hit'){tone(125,40,.28,0,.45,'sawtooth');tone(220,95,.17,0,.16,'triangle');}
   else if(type==='jet'){tone(70,370,.55,0,.25,'sawtooth');tone(220,880,.4,.06,.12,'triangle');}
