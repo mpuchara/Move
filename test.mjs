@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createGame,createMotion} from './engine.mjs';
+import {createGame,createMotion,DIFFICULTIES,POWERUPS,MISSIONS} from './engine.mjs';
 let n=0;const check=(ok,name)=>{assert.ok(ok,name);n++;};
 const a=createGame(()=>.4);
 for(let i=0;i<120;i++)a.step(1/60,{pace:1});
@@ -37,4 +37,11 @@ const fx=createGame(()=>.4);fx.action('jump');fx.action('jump');check(fx.drainEv
 fx.g.charge=1;fx.action('jet');check(fx.drainEvents()[0].type==='jet','jet effect');for(let i=0;i<120;i++)fx.step(1/60,{pace:0});check(fx.g.distance>10,'jet flies while standing');
 const combo=createGame(()=>.4);combo.g.objects=Array.from({length:6},()=>({type:'coin',lane:0,z:0,length:.1}));combo.step(.05);check(combo.g.combo===6&&combo.g.maxCombo===6,'combo streak');check(combo.g.score===80,'combo bonus');check(combo.drainEvents().filter(e=>e.type==='coin').length===6,'coin events');
 combo.g.objects=[{type:'coin',lane:1,z:-3,length:.1}];combo.step(.05);check(combo.g.combo===0,'miss resets streak');
+const easy=createGame(()=>.4,'easy'),hard=createGame(()=>.4,'hard');check(easy.g.hp===4&&hard.g.hp===2,'difficulty lives');for(let i=0;i<120;i++){easy.step(1/60,{pace:1});hard.step(1/60,{pace:1});}check(hard.g.distance>easy.g.distance,'difficulty pace');
+const power=createGame(()=>.4);power.g.objects=[{type:'magnet',lane:0,z:0,length:.2}];power.step(.05);check(power.g.magnet===10,'magnet pickup');power.g.objects=[{type:'coin',lane:1,z:3,length:.1}];power.step(.05);check(power.g.coins===1,'magnet neighboring lane');
+power.g.objects=[{type:'boost',lane:0,z:0,length:.2}];power.step(.05);check(power.g.boost===12,'boost pickup');const oldScore=power.g.score;power.g.objects=[{type:'coin',lane:0,z:0,length:.1}];power.step(.05);check(power.g.score-oldScore===20,'double score');
+power.g.objects=[{type:'armor',lane:0,z:0,length:.2}];power.step(.05);check(power.g.armor===15,'armor pickup');power.g.objects=[{type:'train',lane:0,z:0,length:9}];power.step(.05);check(power.g.hp===3&&power.g.armor===0,'armor blocks one hit');check(power.drainEvents().some(e=>e.type==='block'),'block event');
+power.g.distance=201;power.g.objects=[];power.step(.05);check(power.g.missionDone.includes('distance')&&power.g.missionReward===150,'mission reward');const reward=power.g.missionReward;power.step(.05);check(power.g.missionReward===reward,'mission rewarded once');
+const pass=createGame(()=>.4);pass.g.objects=[{type:'train',lane:1,z:-11,length:9}];pass.step(.05);check(pass.g.dodges===1,'obstacle passed');pass.step(.05);check(pass.g.dodges===1,'obstacle counted once');
+for(const level of Object.keys(DIFFICULTIES)){let seed=91;const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);const world=createGame(rand,level);let safe=true;for(let i=0;i<80;i++){world.g.distance=i*24;world.g.objects=world.g.objects.filter(o=>!o.hit);world.step(.01);const solids=world.g.objects.filter(o=>['train','gate','hurdle'].includes(o.type));for(const coin of world.g.objects.filter(o=>['coin','pack','magnet','armor','boost'].includes(o.type))){if(solids.some(o=>o.lane===coin.lane&&coin.z>=o.z-.5&&coin.z<=o.z+o.length+.5))safe=false;}}check(safe,'clear pickup routes '+level);}
 console.log(n+' assertions passed');
