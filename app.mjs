@@ -26,7 +26,7 @@ import {createGame,createMotion} from './engine.mjs';
    lastVideo=-1;calibrate();
   }catch(e){stopCamera();setMode('menu');show('Nie udało się uruchomić kamery',String(e.message||e)+' • Spróbuj w Chrome, zezwól na kamerę lub włącz tryb testowy.','Spróbuj ponownie');status.textContent='Błąd kamery';}finally{busy=false;}
  }
- function startRun(){game=createGame();keys.clear();setMode('playing');status.textContent=cameraMode?'Kamera • lokalne AI':'Tryb testowy';}
+ function startRun(){game=createGame();if(cameraMode&&Number.isInteger(pose.lane))game.g.lane=pose.lane;keys.clear();setMode('playing');status.textContent=cameraMode?'Kamera • lokalne AI':'Tryb testowy';}
  function pause(){setMode('paused');show('Pauza','Odpocznij. Upewnij się, że masz wolne miejsce przed telewizorem.','Wznów');}
  function resume(){if(cameraMode&&!pose.visible){setMode('lost');show('Wróć do kadru','Pokaż całą sylwetkę. Gra wznowi się automatycznie.');return;}setMode('playing');}
  function ended(){best=Math.max(best,Math.floor(game.g.score));try{localStorage.setItem('move.best',String(best))}catch{}setMode('ended');show('Koniec biegu',Math.floor(game.g.distance)+' m • '+game.g.coins+' monet • '+Math.floor(game.g.score)+' pkt • Rekord '+best,'Zagraj ponownie');}
@@ -53,9 +53,10 @@ import {createGame,createMotion} from './engine.mjs';
    $('calbar').style.width=(pose.progress*100)+'%';
    guide.textContent=!pose.visible?'Pokaż głowę, biodra, kolana i stopy w kadrze.':pose.ready?'Gotowe! Unieś obie ręce nad głowę.':'Nie ruszaj się • kalibracja '+Math.round(pose.progress*100)+'%';
    if(mode==='calibrating'&&pose.ready){setMode('ready');show('Gotowi do startu?','Biegnij w miejscu, przesuń się w lewo/prawo, skocz lub schyl się. Unieś obie ręce, aby zacząć.','Start');readySince=now;}
-   if(mode==='ready'&&now-readySince>500&&pose.events.includes('hands'))startRun();
+   if(mode==='ready'&&pose.events.includes('hands'))startRun();
    else if(mode==='playing'){
-    for(const a of pose.events)game.action(a==='hands'?'jet':a);
+    if(pose.visible&&Number.isInteger(pose.lane))game.g.lane=pose.lane;
+    for(const a of pose.events)if(a!=='left'&&a!=='right')game.action(a==='hands'?'jet':a);
    }else if(mode==='lost'&&pose.visible){resume();}
    status.textContent=pose.visible?'AI • '+(pose.ready?'sylwetka OK':'kalibracja'):'AI • poza kadrem';
   }catch(e){if(mode==='playing'||mode==='calibrating'||mode==='ready'){setMode('paused');show('Problem z rozpoznawaniem',String(e.message||e),'Wznów');}}
