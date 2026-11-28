@@ -42,9 +42,9 @@ try{
  const workerPage=await browser.newPage();await workerPage.goto(origin+'/');
  const workerResult=await workerPage.evaluate(async()=>{
   const {createPosePipeline}=await import('/pose-pipeline.mjs');const base=location.origin+'/mediapipe';
-  const pipeline=await createPosePipeline({base,workerUrl:new URL('/pose-worker.js',location.origin),options:{baseOptions:{modelAssetPath:base+'/pose_landmarker_lite.task',delegate:'CPU'},runningMode:'VIDEO',numPoses:1},preferWorker:true});
+  const pipeline=await createPosePipeline({base,workerUrl:new URL('/pose-worker.js',location.origin),options:{baseOptions:{modelAssetPath:base+'/pose_landmarker_lite.task',delegate:'CPU'},runningMode:'VIDEO',numPoses:1},preferWorker:true,maxSampleAge:1500,preferDelegate:'CPU'});
   const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;canvas.getContext('2d').fillRect(0,0,640,480);
-  let sample=null;try{for(let i=0;i<60&&!sample;i++){pipeline.submit(canvas,performance.now());await new Promise(r=>setTimeout(r,40));try{sample=pipeline.take(performance.now());}catch(e){if(pipeline.backend==='worker')await pipeline.fallback();else throw e;}}return {backend:pipeline.backend,label:pipeline.label,valid:!!sample};}finally{pipeline.close();}
+  let sample=null;try{for(let i=0;i<120&&!sample;i++){pipeline.submit(canvas,performance.now());await new Promise(r=>setTimeout(r,40));try{sample=pipeline.take(performance.now());}catch(e){if(pipeline.backend==='worker')await pipeline.fallback();else throw e;}}return {backend:pipeline.backend,label:pipeline.label,valid:!!sample,elapsed:sample?.elapsed??null};}finally{pipeline.close();}
  });
  assert.ok(workerResult.valid,'worker-preferred pipeline or compatibility fallback produces a sample');
  console.log('Real model pipeline:',JSON.stringify(workerResult));

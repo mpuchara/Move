@@ -5,8 +5,8 @@ self.onmessage=async({data:m})=>{
   try{
    const {FilesetResolver,PoseLandmarker}=await import(m.base+'/vision_bundle.mjs');
    const files=await FilesetResolver.forVisionTasks(m.base+'/wasm');
-   const options={...m.options,baseOptions:{...m.options.baseOptions,delegate:'GPU'}};
-   let delegate='GPU';try{detector=await PoseLandmarker.createFromOptions(files,options);}catch{options.baseOptions.delegate='CPU';delegate='CPU';detector=await PoseLandmarker.createFromOptions(files,options);}
+   const options={...m.options,baseOptions:{...m.options.baseOptions,delegate:m.preferDelegate==='CPU'?'CPU':'GPU'}};
+   let delegate=options.baseOptions.delegate;try{detector=await PoseLandmarker.createFromOptions(files,options);}catch{options.baseOptions.delegate='CPU';delegate='CPU';detector=await PoseLandmarker.createFromOptions(files,options);}
    self.postMessage({type:'ready',delegate});
   }catch(e){self.postMessage({type:'error',message:String(e.message||e)});}
  }else if(m.type==='frame'){

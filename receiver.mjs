@@ -8,7 +8,7 @@ async function poll(){if(busy)return;busy=true;const sent=performance.now(),cont
 function frame(now){requestAnimationFrame(frame);if(now-lastPoll>=45){lastPoll=now;poll();}const stats=clock.stats(),state=buffer.sample(now+stats.offset-stats.buffer);const stale=!last||now-last>700;
  if(stale||!state){$('overlay').hidden=false;$('title').textContent='MOVE Sync';$('msg').textContent='Brak aktualnego stanu. Sprawdź telefon i Wi-Fi.';$('status').textContent='Rozłączono';return;}
  const sport=state.kind!=='rail'&&state.sport,g=sport?state.sport:state.rail;
- if(now>=next){next=now+1000/45;ctx.setTransform(1,0,0,1,0,0);if(sport)renderer.drawSport(now,g,state.kind,state.zones);else renderer.draw(now,g,state.outfit,state.particles,state.flash,state.detail);}
+ if(now>=next){const interval=1000/45;next=next&&now-next<interval*2?next+interval:now+interval;ctx.setTransform(1,0,0,1,0,0);if(sport)renderer.drawSport(now,g,state.kind,state.zones);else renderer.draw(now,g,state.outfit,state.particles,state.flash,state.detail);}
  const hud=sport?'Punkty '+g.score+'     •     '+Math.ceil(g.seconds)+' s     •     Trafienia '+g.hit:'Punkty '+Math.floor(g.score)+'     •     '+Math.floor(g.distance)+' m     •     Monety '+g.coins+'     •     '+('♥'.repeat(Math.max(0,Math.min(4,g.hp))));if(hud!==lastText){$('hud').textContent=hud;lastText=hud;}
  $('overlay').hidden=state.mode==='playing';if(state.mode!=='playing'){const m=messages[state.mode]||['MOVE','Ustawienia na telefonie'];$('title').textContent=state.mode==='games'?['Rail Rush','Boxing','Goalkeeper'][state.highlighted]:m[0];$('msg').textContent=m[1];}
  $('status').textContent='MOVE Sync • RTT '+Math.round(stats.rtt||0)+' ms • bufor '+stats.buffer+' ms';

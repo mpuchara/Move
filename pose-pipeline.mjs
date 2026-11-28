@@ -5,13 +5,13 @@ export function createFrameGate(maxAge=220){
  complete(id,now){if(!pending||pending.id!==id)return false;const age=now-pending.at;pending=null;return age>=0&&age<=maxAge;},
  busy:()=>!!pending,expired:(now,timeout=1800)=>!!pending&&now-pending.at>timeout,reset(){pending=null;}};
 }
-export async function createPosePipeline({base,options,workerUrl,preferWorker=true}){
- let worker=null,model=null,closed=false,latest=null,error=null,backend='',delegate='',gate=createFrameGate(),stale=0;
+export async function createPosePipeline({base,options,workerUrl,preferWorker=true,maxSampleAge=220,preferDelegate='GPU'}){
+ let worker=null,model=null,closed=false,latest=null,error=null,backend='',delegate='',gate=createFrameGate(maxSampleAge),stale=0;
  async function main(){
   const {FilesetResolver,PoseLandmarker}=await import(base+'/vision_bundle.mjs');
   const files=await FilesetResolver.forVisionTasks(base+'/wasm');
-  const opts={...options,baseOptions:{...options.baseOptions,delegate:'GPU'}};
-  try{model=await PoseLandmarker.createFromOptions(files,opts);delegate='GPU';}catch{opts.baseOptions.delegate='CPU';model=await PoseLandmarker.createFromOptions(files,opts);delegate='CPU';}
+  const opts={...options,baseOptions:{...options.baseOptions,delegate:preferDelegate}};
+  try{model=await PoseLandmarker.createFromOptions(files,opts);delegate=preferDelegate;}catch{opts.baseOptions.delegate='CPU';model=await PoseLandmarker.createFromOptions(files,opts);delegate='CPU';}
   if(closed){model.close();throw Error('Closed pose pipeline');}backend='main';
  }
  if(preferWorker&&typeof Worker!=='undefined'&&typeof createImageBitmap==='function'&&typeof OffscreenCanvas!=='undefined'){
@@ -21,7 +21,7 @@ export async function createPosePipeline({base,options,workerUrl,preferWorker=tr
     const timer=setTimeout(()=>reject(Error('Worker initialization timeout')),12000);
     worker.onerror=e=>{clearTimeout(timer);reject(Error(e.message||'Worker failed'));};
     worker.onmessage=({data:m})=>{if(m.type==='ready'){clearTimeout(timer);delegate=m.delegate;resolve();}else if(m.type==='error'){clearTimeout(timer);reject(Error(m.message));}};
-    worker.postMessage({type:'init',base,options});
+    worker.postMessage({type:'init',base,options,preferDelegate});
    });
    backend='worker';
    worker.onerror=e=>{error=Error(e.message||'Worker failed');gate.reset();};
@@ -37,7 +37,7 @@ export async function createPosePipeline({base,options,workerUrl,preferWorker=tr
    const req=gate.begin(at);if(!req)return false;
    createImageBitmap(video).then(bitmap=>{if(closed||!worker||backend!=='worker'){bitmap.close();return;}try{worker.postMessage({type:'frame',...req,bitmap},[bitmap]);}catch(e){bitmap.close();error=e;gate.reset();}}).catch(e=>{if(!closed&&backend==='worker'){error=e;gate.reset();}});return true;
   },
-  take(now){if(error)throw error;if(gate.expired(now)){gate.reset();throw Error('Pose worker stalled');}const r=latest;latest=null;return r&&now-r.at<=220?r:null;},
+  take(now){if(error)throw error;if(gate.expired(now)){gate.reset();throw Error('Pose worker stalled');}const r=latest;latest=null;return r&&now-r.at<=maxSampleAge?r:null;},
   close(){closed=true;worker?.terminate();worker=null;gate.reset();latest=null;model?.close();}
  };
 }

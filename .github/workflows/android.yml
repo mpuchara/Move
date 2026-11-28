@@ -38,6 +38,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Native LAN server integration
+        run: |
+          mkdir -p /tmp/move-lan-test
+          javac -d /tmp/move-lan-test android/app/src/main/java/pl/move/railrush/LanSyncServer.java tests/LanSyncSmoke.java
+          java -cp /tmp/move-lan-test pl.move.railrush.LanSyncSmoke
       - name: Install Android SDK
         shell: bash
         run: |
