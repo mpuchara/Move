@@ -1,13 +1,13 @@
-# MOVE 1.0.0-rc.1 — hardware acceptance checklist
+# MOVE 1.0.0-rc.2 — hardware acceptance checklist
 
 This is a release candidate. Logic tests and mock integration do not establish device compatibility.
 
 ## Installation
-- [ ] Android Actions workflow succeeds at the commit under test.
-- [ ] Download the artifact MOVE-1.0.0-rc.1-test, unpack ZIP, compare SHA-256, install APK.
+- [ ] Android Actions workflow succeeds at the commit under test, including Chromium smoke test.
+- [ ] Download the artifact MOVE-1.0.0-rc.2-test, unpack ZIP, compare SHA-256, install APK.
 - [ ] Open app; confirm version, landscape, four profiles and three games.
 - [ ] Enable Wi-Fi / Smart View and mirror full phone screen to TV.
-- [ ] Grant camera permission; verify denied permission yields an actionable error and retry.
+- [ ] Grant camera permission; verify denied permission yields an actionable error and retry. Disconnect/revoke camera and verify graceful recovery.
 - [ ] With internet disabled (Wi-Fi enabled only for local mirroring if required), start camera and all three games. Confirm local model loads.
 
 ## Motion / TV
