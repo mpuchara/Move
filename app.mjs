@@ -1,5 +1,6 @@
 import {createGame,createMotion,DIFFICULTIES,MISSIONS,POWERUPS} from './engine.mjs';
 import {createProgress} from './progress.mjs';
+import {createProfiles} from './profiles.mjs';
 import {createAudio} from './audio.mjs';
 (function boot(){
  const $=id=>document.getElementById(id), canvas=$('scene'),ctx=canvas.getContext('2d',{alpha:false}),video=$('camera'),panel=$('panel'),status=$('status'),msg=$('msg'),preview=$('preview'),guide=$('guide');
@@ -7,18 +8,28 @@ import {createAudio} from './audio.mjs';
  let calibrationIndex=0,calibrationAt=0,calibrationSamples=[],diagnostics=false,delegate='—',inferMs=0,inferFps=0,lastInfer=0,face='user',lastGesture='—',lastGestureAt=0,diagnosticError='';
  const steps=[['lane','Przesuń się w lewo i w prawo'],['jump','Wykonaj 2–3 lekkie skoki'],['duck','Schyl się i wyprostuj 2 razy'],['run','Biegnij spokojnie w miejscu']];
  const audio=createAudio();let sound=true,particles=[],flash=0,zoneName='';try{sound=localStorage.getItem('move.sound')!=='off'}catch{}audio.setEnabled(sound);
- let difficulty='normal',progress=createProgress(),recorded=false;try{const d=localStorage.getItem('move.difficulty');if(Object.hasOwn(DIFFICULTIES,d))difficulty=d;progress=createProgress(JSON.parse(localStorage.getItem('move.progress')||'{}'));}catch{}
- function saveProgress(){try{localStorage.setItem('move.progress',JSON.stringify(progress.data));localStorage.setItem('move.difficulty',difficulty);}catch{}}
+ let difficulty='normal',progress=createProgress(),recorded=false,selected=-1,profiles=createProfiles(),activeSeconds=0,runStarted=false;
+ try{const raw=JSON.parse(localStorage.getItem('move.profiles')||'null');const legacy=JSON.parse(localStorage.getItem('move.progress')||'{}');profiles=createProfiles(raw,legacy,localStorage.getItem('move.difficulty'));}catch{}
+ function persistProfiles(){try{localStorage.setItem('move.profiles',JSON.stringify(profiles.serialize()));}catch{}}
+ function saveProgress(){if(selected<0)return;const p=profiles.select(selected);p.progress=progress.data;p.difficulty=difficulty;persistProfiles();}
+ function refreshPlayers(){for(const p of profiles.slots){const btn=$('player-'+p.id);btn.textContent=p.avatar+' '+p.name;const meta=$('player-meta-'+p.id);const pp=createProgress(p.progress).data;meta.textContent=pp.runs+' biegów • '+pp.distance+' m';}}
+ function choosePlayer(i){const p=profiles.select(i);if(!p)return;selected=i;progress=createProgress(p.progress);difficulty=p.difficulty;$('difficulty').value=difficulty;$('playerName').textContent=p.avatar+' '+p.name;saveProgress();home();}
+ function playerMenu(){stopCamera();wake?.release().catch(()=>{});selected=-1;runStarted=false;recorded=false;game=createGame();$('playerName').textContent='';setMode('players');show('Wybierz gracza','Każdy domownik ma własną postać, rekordy i osiągnięcia.');refreshPlayers();status.textContent='MOVE • v0.5.0';}
+ function refreshProfile(){const p=profiles.select(selected);if(!p)return;$('editName').value=p.name;$('editAvatar').value=p.avatar;$('editOutfit').value=p.outfit;$('profileStats').textContent='Czas ruchu: '+Math.floor(p.seconds/60)+' min '+p.seconds%60+' s • Skoki: '+p.jumps;$('history').textContent=p.history.length?p.history.slice(0,8).map(h=>(h.date||'—').slice(0,10)+' • '+h.distance+' m • '+h.score+' pkt • '+h.coins+' monet • '+h.seconds+' s • '+DIFFICULTIES[h.difficulty].label).join('\n'):'Nie ma jeszcze zapisanych biegów.';}
+ for(const p of profiles.slots)$('player-'+p.id).onclick=()=>choosePlayer(p.id);
+ $('editProfile').onclick=()=>{setMode('profile');show('Twój profil','Zmień nazwę, awatar i strój.');refreshProfile();};
+ $('saveProfile').onclick=()=>{profiles.edit(selected,{name:$('editName').value,avatar:$('editAvatar').value,outfit:$('editOutfit').value});saveProgress();const p=profiles.select(selected);$('playerName').textContent=p.avatar+' '+p.name;home();};
+ $('switchPlayer').onclick=playerMenu;
  function refreshRewards(){ $('rewardSummary').textContent='Biegi: '+progress.data.runs+' • '+progress.data.distance+' m • '+progress.data.coins+' monet • '+progress.data.missions+' misji';$('records').textContent=Object.entries(DIFFICULTIES).map(([id,c])=>c.label+': '+progress.data.best[id]+' pkt').join(' • ');for(const medal of progress.medals){const b=$('trail-'+medal.id);b.disabled=medal.id!=='first'&&!progress.unlocked().some(m=>m.id===medal.id);b.setAttribute('aria-pressed',String(progress.data.trail===medal.id));b.textContent=(b.disabled?'🔒 ':'')+medal.label+' ('+Math.min(progress.data[medal.field],medal.target)+'/'+medal.target+')';}}
  $('difficulty').value=difficulty;$('difficulty').onchange=e=>{if(Object.hasOwn(DIFFICULTIES,e.target.value)){difficulty=e.target.value;saveProgress();}};
  for(const medal of progress.medals)$('trail-'+medal.id).onclick=()=>{if(progress.choose(medal.id)){saveProgress();refreshRewards();}};
- const setMode=m=>{mode=m;panel.dataset.mode=m;panel.hidden=m==='playing';$('hud').hidden=!['playing','paused','lost','ended'].includes(m);$('pause').hidden=m!=='playing';preview.hidden=!cameraMode||m==='ended'||(m==='playing'&&!diagnostics);$('personal').hidden=m!=='ready';$('diagnostic').hidden=!cameraMode||m==='loading';$('camSelect').hidden=m!=='menu';$('difficulty').hidden=m!=='menu';$('rewards').hidden=m!=='menu';$('rewardPanel').hidden=m!=='rewards';$('diag').hidden=!cameraMode||!diagnostics;};
+ const setMode=m=>{mode=m;$('players').hidden=m!=='players';$('profilePanel').hidden=m!=='profile';$('editProfile').hidden=m!=='menu';$('switchPlayer').hidden=m!=='menu';$('finish').hidden=!(runStarted&&['paused','lost'].includes(m));panel.dataset.mode=m;panel.hidden=m==='playing';$('hud').hidden=!['playing','paused','lost','ended'].includes(m);$('pause').hidden=m!=='playing';preview.hidden=!cameraMode||m==='ended'||(m==='playing'&&!diagnostics);$('personal').hidden=m!=='ready';$('diagnostic').hidden=!cameraMode||m==='loading';$('camSelect').hidden=m!=='menu';$('difficulty').hidden=m!=='menu';$('rewards').hidden=m!=='menu';$('rewardPanel').hidden=m!=='rewards';$('diag').hidden=!cameraMode||!diagnostics;};
  const say=s=>{msg.textContent=s;};
- function show(title,description,button){$('title').textContent=title;say(description);$('primary').textContent=button||'';$('primary').hidden=!button;$('demo').hidden=mode!=='menu';$('back').hidden=mode==='menu';}
+ function show(title,description,button){$('title').textContent=title;say(description);$('primary').textContent=button||'';$('primary').hidden=!button;$('demo').hidden=mode!=='menu';$('back').hidden=['menu','players'].includes(mode);}
  async function full(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen?.();}catch{}try{await screen.orientation?.lock?.('landscape')}catch{}}
  async function keepAwake(){try{if(wake&&!wake.released)return;wake=await navigator.wakeLock?.request('screen')}catch{}}
  function stopCamera(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;detector?.close();detector=null;preview.hidden=true;cameraMode=false;}
- function home(){stopCamera();wake?.release().catch(()=>{});game=createGame();setMode('menu');show('RAIL RUSH','Wskocz na tory. Biegnij, skacz i omijaj pociągi. Telefon rozpoznaje ruchy całego ciała.','Uruchom kamerę');status.textContent='MOVE • v0.4.0';}
+ function home(){if(selected<0){playerMenu();return;}stopCamera();runStarted=false;wake?.release().catch(()=>{});game=createGame();setMode('menu');show('RAIL RUSH','Wskocz na tory. Biegnij, skacz i omijaj pociągi. Telefon rozpoznaje ruchy całego ciała.','Uruchom kamerę');status.textContent='MOVE • v0.5.0';}
  function calibrate(){calibrationIndex=0;calibrationSamples=[];motion.reset();pose={visible:false,ready:false,pace:0,duck:false,events:[]};readySince=0;setMode('calibrating');show('Kalibracja','Stań na środku kadru, cała sylwetka musi być widoczna. Stój spokojnie przez 1,5 sekundy.');guide.textContent='Ustaw telefon poziomo pod TV. Stań 2–3 m od kamery.';}
  async function startCamera(){
   if(busy)return;busy=true;cameraMode=true;setMode('loading');show('Uruchamianie AI','Pobieranie modelu rozpoznawania pozy i uruchamianie kamery…');status.textContent='Ładowanie MediaPipe';
@@ -37,13 +48,14 @@ import {createAudio} from './audio.mjs';
  }
  function startPersonal(){calibrationIndex=0;calibrationAt=performance.now();calibrationSamples=[];setMode('personal');show('Kalibracja ruchów 1/4',steps[0][1]+' • 5 sekund.');}
  function advancePersonal(now){const step=steps[calibrationIndex];const ok=motion.tune(step[0],calibrationSamples);lastGesture=ok?'Próg '+step[0]+' zapisany':'Próg domyślny: '+step[0];lastGestureAt=now;calibrationIndex++;calibrationSamples=[];calibrationAt=now;if(calibrationIndex===steps.length){setMode('ready');show('Gotowi do startu?','Kalibracja zakończona. Wróć na środek i unieś obie ręce.','Start');}else show('Kalibracja ruchów '+(calibrationIndex+1)+'/4',steps[calibrationIndex][1]+' • 5 sekund.');}
- function startRun(){particles=[];flash=0;zoneName='';audio.play('start');recorded=false;game=createGame(Math.random,difficulty);if(cameraMode&&Number.isInteger(pose.lane))game.g.lane=pose.lane;keys.clear();setMode('playing');status.textContent=cameraMode?'Kamera • lokalne AI':'Tryb testowy';}
+ function startRun(){particles=[];flash=0;zoneName='';audio.play('start');recorded=false;activeSeconds=0;runStarted=true;game=createGame(Math.random,difficulty);if(cameraMode&&Number.isInteger(pose.lane))game.g.lane=pose.lane;keys.clear();setMode('playing');status.textContent=cameraMode?'Kamera • lokalne AI':'Tryb testowy';}
  function pause(){setMode('paused');show('Pauza','Odpocznij. Upewnij się, że masz wolne miejsce przed telewizorem.','Wznów');}
  function resume(){if(cameraMode&&!pose.full){setMode('lost');show('Wróć do kadru','Pokaż całą sylwetkę. Gra wznowi się automatycznie.');return;}setMode('playing');}
- function ended(){let earned=[];if(cameraMode&&!recorded){recorded=true;earned=progress.record(game.g);saveProgress();}setMode('ended');show('Koniec biegu',Math.floor(game.g.distance)+' m • '+game.g.coins+' monet • '+Math.floor(game.g.score)+' pkt • Misje '+game.g.missionDone.length+'/'+MISSIONS.length+' • '+(cameraMode?'Rekord '+progress.data.best[difficulty]:'Tryb testowy – bez zapisu')+(earned.length?' • Nowe odznaki: '+earned.map(m=>m.label).join(', '):''),'Zagraj ponownie');}
+ function ended(){runStarted=false;let earned=[];if(cameraMode&&!recorded&&selected>=0){recorded=true;earned=progress.record(game.g);profiles.record(selected,{...game.g,activeSeconds},new Date().toISOString());saveProgress();}setMode('ended');show('Koniec biegu',Math.floor(game.g.distance)+' m • '+game.g.coins+' monet • '+Math.floor(game.g.score)+' pkt • Misje '+game.g.missionDone.length+'/'+MISSIONS.length+' • '+(cameraMode?'Rekord '+progress.data.best[difficulty]:'Tryb testowy – bez zapisu')+(earned.length?' • Nowe odznaki: '+earned.map(m=>m.label).join(', '):''),'Zagraj ponownie');}
  $('primary').onclick=()=>{audio.unlock();if(mode==='menu')startCamera();else if(mode==='ready')startRun();else if(mode==='paused')resume();else if(mode==='ended'){if(cameraMode)calibrate();else startRun();}};
  $('demo').onclick=async()=>{if(busy)return;audio.unlock();cameraMode=false;await full();await keepAwake();startRun();};
  $('rewards').onclick=()=>{setMode('rewards');show('Nagrody i rekordy','Odznaki oraz kolory smugi odblokowujesz podczas ukończonych biegów z kamerą.');refreshRewards();};
+ $('finish').onclick=()=>{if(runStarted&&['paused','lost'].includes(mode))ended();};
  $('back').onclick=()=>{if(!busy)home();};$('pause').onclick=pause;$('full').onclick=full;
  $('recal').onclick=()=>{if(cameraMode&&!busy)calibrate();};
  $('personal').onclick=startPersonal;
@@ -142,8 +154,8 @@ import {createAudio} from './audio.mjs';
    const swing=g.jet?0:Math.sin(g.distance*2.3)*Math.min(24,g.pace*26),lift=g.y>.1?18:0;
    ctx.lineCap='round';ctx.lineWidth=18;ctx.strokeStyle='#263958';ctx.beginPath();ctx.moveTo(-14,-49);ctx.lineTo(-18+swing,-13-lift-Math.max(0,swing*.45));ctx.moveTo(14,-49);ctx.lineTo(18-swing,-13-lift-Math.max(0,-swing*.45));ctx.stroke();
    ctx.lineWidth=12;ctx.strokeStyle='#f6d2a4';ctx.beginPath();ctx.moveTo(-30,-113);ctx.lineTo(-44-swing,-78);ctx.moveTo(30,-113);ctx.lineTo(44+swing,-78);ctx.stroke();
-   const shirt=ctx.createLinearGradient(-34,0,34,0);shirt.addColorStop(0,'#0e838e');shirt.addColorStop(.45,'#4de2c7');shirt.addColorStop(1,'#118a99');ctx.fillStyle=shirt;ctx.beginPath();ctx.roundRect(-32,-131,64,78,15);ctx.fill();ctx.fillStyle='#173455';ctx.beginPath();ctx.roundRect(-19,-121,38,51,9);ctx.fill();
-   ctx.fillStyle='#f7cda5';ctx.beginPath();ctx.roundRect(-25,-174,50,45,17);ctx.fill();ctx.fillStyle='#f45d42';ctx.beginPath();ctx.roundRect(-28,-180,56,22,10);ctx.fill();ctx.fillRect(-28,-165,62,7);
+   const outfit=profiles.outfit(selected),shirt=ctx.createLinearGradient(-34,0,34,0);shirt.addColorStop(0,outfit.dark);shirt.addColorStop(.45,outfit.light);shirt.addColorStop(1,outfit.dark);ctx.fillStyle=shirt;ctx.beginPath();ctx.roundRect(-32,-131,64,78,15);ctx.fill();ctx.fillStyle='#173455';ctx.beginPath();ctx.roundRect(-19,-121,38,51,9);ctx.fill();
+   ctx.fillStyle='#f7cda5';ctx.beginPath();ctx.roundRect(-25,-174,50,45,17);ctx.fill();ctx.fillStyle=outfit.cap;ctx.beginPath();ctx.roundRect(-28,-180,56,22,10);ctx.fill();ctx.fillRect(-28,-165,62,7);
    ctx.strokeStyle='#fff';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(-25+swing,-9);ctx.lineTo(-8+swing,-9);ctx.moveTo(10-swing,-9);ctx.lineTo(28-swing,-9);ctx.stroke();
    if(g.jet>0){for(const i of [-1,1]){ctx.fillStyle='#a5dbe5';ctx.beginPath();ctx.roundRect(i*20-10,-117,20,51,7);ctx.fill();const length=25+Math.sin(now*.035+i)*11;poly([[i*20-9,-67],[i*20+9,-67],[i*20,-67+length]],'#ff8735');poly([[i*20-4,-67],[i*20+4,-67],[i*20,-67+length*.65]],'#fff8b6');}}ctx.restore();
   }
@@ -157,7 +169,7 @@ import {createAudio} from './audio.mjs';
   if(mode==='playing'){
    if(cameraMode&&now-lastFrame>900){setMode('lost');show('Wróć do kadru','Gra zatrzymana. Ustaw się tak, by kamera widziała całą sylwetkę.');}
    else{
-    game.step(dt,{pace:cameraMode?(pose.visible?pose.pace:0):1,duck:cameraMode?pose.duck:keys.has('ArrowDown')||keys.has('s')});
+    game.step(dt,{pace:cameraMode?(pose.visible?pose.pace:0):1,duck:cameraMode?pose.duck:keys.has('ArrowDown')||keys.has('s')});if(cameraMode&&pose.visible&&(pose.pace>.15||game.g.duck||game.g.y>.1&&!game.g.jet))activeSeconds+=dt;
     feedback(dt,now);if(game.g.ended)ended();
    }
   }
@@ -165,5 +177,5 @@ import {createAudio} from './audio.mjs';
   const g=game.g;$('score').textContent=Math.floor(g.score);$('distance').textContent=Math.floor(g.distance)+' m';$('coins').textContent=g.coins;$('hearts').textContent='♥'.repeat(g.hp)+'♡'.repeat(g.maxHp-g.hp);$('jet').textContent=g.jet>0?'JET '+g.jet.toFixed(1)+' s':'JET ×'+g.charge;$('pace').style.width=(100*g.pace)+'%';$('combo').textContent=g.combo>=5?'×'+Math.min(3,1+Math.floor(g.combo/5))+' • '+g.combo+' monet':'';$('powerups').textContent=['magnet','armor','boost'].filter(k=>g[k]>0).map(k=>POWERUPS[k].label+' '+Math.ceil(g[k])+' s').join(' • ');const mission=MISSIONS.find(m=>!g.missionDone.includes(m.id));$('mission').textContent=mission?mission.label+' '+Math.min(mission.target,Math.floor(g[mission.field]))+'/'+mission.target:'Wszystkie misje ukończone!';$('missionbar').style.width=(mission?Math.min(100,100*g[mission.field]/mission.target):100)+'%';$('zone').textContent=['Zielone przedmieścia','Dworzec miejski','Złota godzina'][Math.floor(g.distance/260)%3];$('touch').hidden=cameraMode||mode!=='playing';$('recal').hidden=!cameraMode||!['ready','paused','lost','ended','personal'].includes(mode);
   draw(now);
  }
- home();requestAnimationFrame(frame);
+ playerMenu();requestAnimationFrame(frame);
 })();
