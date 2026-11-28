@@ -6,6 +6,7 @@ on:
     paths:
       - 'index.html'
       - '*.mjs'
+      - '*.js'
       - '.nojekyll'
       - '.github/workflows/pages.yml'
 permissions:
@@ -21,7 +22,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.first.outputs.page_url || steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,7 +35,7 @@ jobs:
       - name: Prepare site
         run: |
           mkdir -p site
-          cp index.html app.mjs engine.mjs audio.mjs progress.mjs profiles.mjs performance.mjs sports.mjs menu-gestures.mjs site/
+          cp index.html app.mjs engine.mjs audio.mjs progress.mjs profiles.mjs performance.mjs sports.mjs menu-gestures.mjs pose-pipeline.mjs pose-worker.js site/
           touch site/.nojekyll
           test -s site/index.html
       - uses: actions/configure-pages@v5
@@ -42,5 +43,13 @@ jobs:
         with:
           path: site
       - name: Publish site
+        id: first
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Allow artifact metadata to propagate
+        if: steps.first.outcome == 'failure'
+        run: sleep 15
+      - name: Retry publication
+        if: steps.first.outcome == 'failure'
         id: deployment
         uses: actions/deploy-pages@v4

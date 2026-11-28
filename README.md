@@ -1,14 +1,14 @@
 # MOVE — Rail Rush
 
-**v1.0.0-rc.4 | TV hands-free release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v1.0.0-rc.5 | TV hands-free release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
-## Android APK (v1.0.0-rc.4 development build)
+## Android APK (v1.0.0-rc.5 development build)
 
 CI uses Ubuntu 24.04 with the runner's installed Android command-line tools. It installs SDK 35 and build-tools 35.0.0 directly; the deprecated SDK `tools` package is not requested.
 
-[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.4-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
+[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.5-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
 
 The app uses an Android Activity and isolated WebView (no INTERNET permission), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
 
@@ -20,6 +20,13 @@ gradle -p android :app:assembleDebug
 ```
 
 See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistribution terms and set up a stable private signing key before production distribution.
+
+## RC5 motion pipeline
+
+- Prefer a dedicated classic Worker when Worker, OffscreenCanvas and createImageBitmap are available; only one frame can be in flight, stale results over 220 ms are discarded, and initialization/runtime failures fall back to main-thread inference. No image frames are uploaded. `?ai=main` forces compatibility mode for browser diagnostics.
+- Gesture timestamps follow the captured sample rather than result receipt. Diagnostics show processing backend and approximate sample age, not physical camera-to-screen latency.
+- Boxing uses MediaPipe world landmarks for 3D elbow angle and reach when valid; falls back to 2D and re-arms when coordinate space changes. Calibration rejects sparse samples and weak gestures; standing reference uses medians.
+- Actual device worker compatibility, thermal performance, and pose accuracy are not yet verified.
 
 ## RC4 audit fixes
 

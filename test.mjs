@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createFrameGate} from './pose-pipeline.mjs';
 import {createMenuGestures} from './menu-gestures.mjs';
 import {createSports,createSportsMotion} from './sports.mjs';
 import {createPerformance,simulationSteps,frameTiming} from './performance.mjs';
@@ -100,4 +101,5 @@ const finalMiss=createSports('goalkeeper','normal',()=>0,300);while(!finalMiss.g
 check(frameTiming(1000,1500).stalled&&frameTiming(1000,1500).dt===0,'A07 long stall pauses');const gap=frameTiming(1000,1200);check(!gap.stalled&&Math.abs(simulationSteps(gap.dt).reduce((a,b)=>a+b,0)-.2)<1e-8,'A07 medium gap conserved');check(frameTiming(null,1000).dt===0,'A07 first frame no time');
 const depth=createSportsMotion(),wp=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:1}));for(const [i,x,y,z] of [[11,-.18,0,0],[12,.18,0,0],[13,-.18,.15,-.10],[15,-.18,.02,-.20],[14,.18,.15,-.1],[16,.18,.02,-.2]])Object.assign(wp[i],{x,y,z});depth.update(guard,1000,1,false,wp);depth.update(guard,1050,1,false,wp);const punch3=wp.map(v=>({...v}));Object.assign(punch3[13],{x:-.18,y:0,z:-.27});Object.assign(punch3[15],{x:-.18,y:0,z:-.55});const depthHit=depth.update(guard,1100,1,false,punch3);check(depthHit.spaces[0]==='3D'&&depthHit.punches.includes(0),'depth-only punch');check(!depth.update(guard,1150,1,false).punches.length,'3D to 2D switch cannot trigger punch');
 const sparse=createMotion();for(let i=0;i<20;i++)sparse.update(p,1000+i*300);check(!sparse.update(p,7200).ready,'sparse calibration rejected');check(!sparse.tune('jump',Array(10).fill(.06)),'weak calibration rejected');
+const gate=createFrameGate();const req=gate.begin(1000);check(req.id===1&&gate.busy(),'single frame acquired');check(gate.begin(1010)===null,'no queued frame');check(!gate.complete(req.id+1,1020)&&gate.busy(),'out-of-order response rejected');check(gate.complete(req.id,1050)&&!gate.busy(),'fresh result accepted');const old=gate.begin(2000);check(!gate.complete(old.id,2300),'stale result rejected');const hung=gate.begin(3000);check(gate.expired(4801),'worker stall detected');gate.reset();check(!gate.complete(hung.id,4900)&&!gate.busy(),'closed generation rejected');
 console.log(n+' assertions passed');

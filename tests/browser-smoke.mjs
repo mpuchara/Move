@@ -23,7 +23,7 @@ try{
  const waitMode=m=>page.waitForFunction(m=>document.querySelector('#panel').dataset.mode===m,m);
  const click=id=>page.locator('#'+id).click();
  const text=id=>page.locator('#'+id).innerText();
- await page.goto(origin+'/');await waitMode('players');await click('player-0');await waitMode('games');
+ await page.goto(origin+'/?ai=main');await waitMode('players');await click('player-0');await waitMode('games');
  for(const game of ['rail','boxing','goalkeeper']){
   await click('game-'+game);await waitMode('menu');await click('demo');await waitMode('playing');
   await page.waitForTimeout(1400);

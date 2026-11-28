@@ -1,14 +1,20 @@
-# MOVE 1.0.0-rc.4 — hardware acceptance checklist
+# MOVE 1.0.0-rc.5 — hardware acceptance checklist
 
 This is a release candidate. Logic tests and mock integration do not establish device compatibility.
 
 ## Installation
 - [ ] Android Actions workflow succeeds at the commit under test, including Chromium smoke test.
-- [ ] Download the artifact MOVE-1.0.0-rc.4-test, unpack ZIP, compare SHA-256, install APK.
+- [ ] Download the artifact MOVE-1.0.0-rc.5-test, unpack ZIP, compare SHA-256, install APK.
 - [ ] Open app; confirm version, landscape, four profiles and three games.
 - [ ] Enable Wi-Fi / Smart View and mirror full phone screen to TV.
 - [ ] Grant camera permission; verify denied permission yields an actionable error and retry. Disconnect/revoke camera and verify graceful recovery.
 - [ ] With internet disabled (Wi-Fi enabled only for local mirroring if required), start camera and all three games. Confirm local model loads.
+
+## RC5 motion pipeline
+- [ ] Verify Worker or Main backend on diagnostics, including fallback on older WebViews.
+- [ ] Compare sample age, FPS, camera orientation, lighting and missed gestures on real devices.
+- [ ] Test forward light punches versus lateral extension and static guard, with child/adult framing.
+- [ ] Check calibration interruptions and weak motions; repeat with the full body visible.
 
 ## RC4 regressions
 - [ ] Standing still does not increase active time; passive jet flight does not count.
