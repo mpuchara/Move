@@ -130,4 +130,12 @@ for(let t=4750;t<6800;t+=33)poseLow=gentle.update(p,t,16/9);check(poseLow.pace<.
 const still=createMotion();for(let t=0;t<4000;t+=33){const noise=p.map((v,i)=>({...v,y:v.y+(i%2?.002:-.002)*Math.sin(t/80)}));poseLow=still.update(noise,t,16/9);}check(poseLow.pace===0,'RC12 small pose noise does not run');
 const held=createMotion();for(let t=0;t<=1700;t+=33)held.update(p,t,16/9);for(let t=1750;t<4750;t+=33)poseLow=held.update(gentleStride(0),t,16/9);check(poseLow.pace<.05,'RC12 held leg cannot sustain running');
 }
+{
+const sensitive=createMotion(),avatar=createGame(()=>.5);let q;for(let t=0;t<1800;t+=33)q=sensitive.update(p,t,16/9);q=sensitive.update(p,1815,16/9);
+const side=p.map(v=>({...v,x:v.x+.035}));q=sensitive.update(side,1850,16/9);check(q.lane===-1,'RC13 small lateral step left');avatar.g.lane=q.lane;avatar.step(.05);check(avatar.g.x<-.5,'RC13 lane drives avatar');
+q=sensitive.update(p.map(v=>({...v,x:v.x-.035})),1883,16/9);check(q.lane===1,'RC13 small lateral step right');
+q=sensitive.update(p,1916,16/9);check(q.lane===0,'RC13 center returns');
+q=sensitive.update(p.map(v=>({...v,y:v.y-.025})),1949,16/9);check(q.events.includes('jump'),'RC13 small jump accepted');for(const e of q.events)if(e==='jump')avatar.action(e);avatar.step(.05);check(avatar.g.y>.3,'RC13 jump moves avatar');
+const noJump=createMotion();for(let t=0;t<1800;t+=33)noJump.update(p,t);noJump.update(p,1815);const single=p.map((v,i)=>({...v,y:v.y-([25,27].includes(i)?.07:0)}));check(!noJump.update(single,1848).events.includes('jump'),'RC13 one leg does not jump');
+}
 console.log(n+' assertions passed');

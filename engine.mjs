@@ -96,14 +96,14 @@ export function createGame(random=Math.random,difficulty='normal',allowanceMs=0)
 }
 
 export function createMotion(){
- const defaults={lane:.65,jump:.20,duck:.32,run:.075};
+ const defaults={lane:.24,jump:.085,duck:.32,run:.075};
  let thresholds={...defaults},base=null,samples=[],start=0,prev=null,lane=0,lastJump=-1e9,duckStart=null,handsStart=null,handsLatched=false,lastStep=-1e9,lastLeg=0,pace=0,lastSeen=null,jumpArmed=true,duck=false,legAt=-1e9,partialSince=null;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const percentile=(xs,p)=>{const a=xs.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?a[Math.floor((a.length-1)*p)]:0;};
  function tune(kind,values){
   const v=percentile(values.map(x=>Math.abs(x)),.85);
-  if(values.filter(Number.isFinite).length<6||v<({lane:.24,jump:.12,duck:.18,run:.06}[kind]??Infinity))return false;
-  const cfg={lane:[.55,.3,1.1],jump:[.48,.13,.36],duck:[.52,.20,.75],run:[.40,.045,.12]}[kind];
+  if(values.filter(Number.isFinite).length<6||v<({lane:.12,jump:.06,duck:.18,run:.06}[kind]??Infinity))return false;
+  const cfg={lane:[.40,.15,.45],jump:[.40,.055,.14],duck:[.52,.20,.75],run:[.40,.045,.12]}[kind];
   if(!cfg)return false;
   thresholds[kind]=clamp(v*cfg[0],cfg[1],cfg[2]);return true;
  }
@@ -124,14 +124,14 @@ export function createMotion(){
    if(samples.length&&t-samples[samples.length-1].at>250){samples=[];start=t;}
    const anchor=samples[0];
    if(anchor&&(Math.abs(hip-anchor.hip)>sh*.17||Math.abs(center-anchor.center)>sh*.20||Math.abs(sh-anchor.sh)>anchor.sh*.15)){samples=[];start=t;}
-   samples.push({hip,shoulder,center,sh,feet,kneeDiff:(y(25)-y(26))/sh,ankleDiff:(y(27)-y(28))/sh,at:t});
-   if(t-start>=1500&&samples.length>=12){base={};for(const k of ['hip','shoulder','center','sh','feet','kneeDiff','ankleDiff'])base[k]=percentile(samples.map(v=>v[k]),.5);lastSeen=t;}
+   samples.push({hip,shoulder,center,sh,feet,leftFoot:y(27),rightFoot:y(28),kneeDiff:(y(25)-y(26))/sh,ankleDiff:(y(27)-y(28))/sh,at:t});
+   if(t-start>=1500&&samples.length>=12){base={};for(const k of ['hip','shoulder','center','sh','feet','leftFoot','rightFoot','kneeDiff','ankleDiff'])base[k]=percentile(samples.map(v=>v[k]),.5);lastSeen=t;}
    return {ready:!!base,visible:true,full,progress:Math.min(1,(t-start)/1500),pace:0,duck:false,events:[],lane};
   }
   const events=[],s=base.sh,rise=(base.hip-hip)/s,footRise=(base.feet-feet)/s,drop=Math.max((hip-base.hip)/s,(shoulder-base.shoulder)/s),off=(center-base.center)/s,lean=(avg(x(11),x(12))-center)/s;
-  const lateral=off+clamp(lean,-.65,.65)*.75;
+  const lateral=off+clamp(lean,-.65,.65)*1.10;
   const dt=prev?(t-prev.t)/1000:0,valid=dt>.008&&dt<.25&&lastSeen!==null&&t-lastSeen<300;
-  const vy=valid?(rise-prev.rise)/dt:0;
+  const vy=valid?(rise-prev.rise)/dt:0,shoulderRise=(base.shoulder-shoulder)/s,bothFeet=legs?Math.min((base.leftFoot-y(27))/s,(base.rightFoot-y(28))/s):0;
   if(!valid){jumpArmed=false;handsStart=null;duckStart=null;}
   if(rise<.09&&footRise<.08&&valid)jumpArmed=true;
   const diff=legs?(y(25)-y(26))/s-(base.kneeDiff||0):0,ankle=legs?(y(27)-y(28))/s-(base.ankleDiff||0):0;
@@ -141,7 +141,7 @@ export function createMotion(){
    let target=lane;
    if(lateral< -thresholds.lane)target=-1;else if(lateral>thresholds.lane)target=1;else if(Math.abs(lateral)<thresholds.lane*.50)target=0;
    if(target!==lane){events.push(target>lane?'right':'left');lane=target;}
-   if(jumpArmed&&legs&&t-lastJump>560&&rise>thresholds.jump&&vy>.50&&footRise>.10&&Math.abs(ankle)<.32){events.push('jump');lastJump=t;jumpArmed=false;duckStart=null;duck=false;}
+   if(jumpArmed&&legs&&t-lastJump>460&&rise>thresholds.jump&&shoulderRise>thresholds.jump*.65&&bothFeet>.025&&footRise>.045&&(vy>.18||bothFeet>.09)&&Math.abs(ankle)<.40){events.push('jump');lastJump=t;jumpArmed=false;duckStart=null;duck=false;}
   }
   if(drop>thresholds.duck&&vy<.8&&t-lastJump>350){if(duckStart===null)duckStart=t;}
   else if(drop<thresholds.duck*.65||vy>.8){duckStart=null;duck=false;}
@@ -158,7 +158,7 @@ export function createMotion(){
   if(hands&&valid&&full){if(handsStart===null)handsStart=t;if(!handsLatched&&t-handsStart>=450){events.push('hands');handsLatched=true;}}
   else if(!hands){handsStart=null;handsLatched=false;}
   prev={t,rise};lastSeen=t;
-  return {ready:true,visible:true,full,progress:1,pace,duck,events,lane,metrics:{lane:lateral,jump:Math.max(0,rise),duck:Math.max(0,drop),run:Math.abs(diff),footRise,vy,cadence: t-lastStep<900?pace:0},thresholds:{...thresholds}};
+  return {ready:true,visible:true,full,progress:1,pace,duck,events,lane,metrics:{lane:lateral,jump:Math.max(0,rise),duck:Math.max(0,drop),run:Math.abs(diff),footRise,bothFeet,vy,cadence: t-lastStep<900?pace:0},thresholds:{...thresholds}};
  }
  return {update,reset,tune,getThresholds:()=>({...thresholds})};
 }
