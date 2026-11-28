@@ -1,14 +1,19 @@
-# MOVE 1.0.0-rc.2 — hardware acceptance checklist
+# MOVE 1.0.0-rc.3 — hardware acceptance checklist
 
 This is a release candidate. Logic tests and mock integration do not establish device compatibility.
 
 ## Installation
 - [ ] Android Actions workflow succeeds at the commit under test, including Chromium smoke test.
-- [ ] Download the artifact MOVE-1.0.0-rc.2-test, unpack ZIP, compare SHA-256, install APK.
+- [ ] Download the artifact MOVE-1.0.0-rc.3-test, unpack ZIP, compare SHA-256, install APK.
 - [ ] Open app; confirm version, landscape, four profiles and three games.
 - [ ] Enable Wi-Fi / Smart View and mirror full phone screen to TV.
 - [ ] Grant camera permission; verify denied permission yields an actionable error and retry. Disconnect/revoke camera and verify graceful recovery.
 - [ ] With internet disabled (Wi-Fi enabled only for local mirroring if required), start camera and all three games. Confirm local model loads.
+
+## TV timing
+- [ ] Open TV settings, photograph both clocks at once, repeat several times and enter typical difference.
+- [ ] Compare zero compensation and measured compensation for late jumps, dodges, punches and goalkeeper saves; missed reactions must still fail.
+- [ ] Repeat after changing TV picture mode or wireless connection. Measure action-to-TV response separately.
 
 ## Motion / TV
 Place the phone securely under the TV with camera facing player. Clear the surrounding space; use gentle movements, no contact with objects. Keep head, hands and feet visible.
