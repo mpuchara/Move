@@ -5,7 +5,7 @@ export function createFrameGate(maxAge=220){
  complete(id,now){if(!pending||pending.id!==id)return false;const age=now-pending.at;pending=null;return age>=0&&age<=maxAge;},
  busy:()=>!!pending,expired:(now,timeout=1800)=>!!pending&&now-pending.at>timeout,reset(){pending=null;}};
 }
-export async function createPosePipeline({base,options,workerUrl,preferWorker=true,maxSampleAge=220,preferDelegate='GPU'}){
+export async function createPosePipeline({base,options,workerUrl,preferWorker=true,maxSampleAge=520,preferDelegate='GPU'}){
  let worker=null,model=null,closed=false,latest=null,error=null,backend='',delegate='',gate=createFrameGate(maxSampleAge),stale=0;
  async function main(){
   const {FilesetResolver,PoseLandmarker}=await import(base+'/vision_bundle.mjs');
@@ -25,7 +25,7 @@ export async function createPosePipeline({base,options,workerUrl,preferWorker=tr
    });
    backend='worker';
    worker.onerror=e=>{error=Error(e.message||'Worker failed');gate.reset();};
-   worker.onmessage=({data:m})=>{if(closed)return;if(m.type==='error'){error=Error(m.message);gate.reset();return;}if(m.type==='result'){if(gate.complete(m.id,performance.now())){latest=m;stale=0;}else if(++stale>=5)error=Error('Pose worker repeatedly late');}};
+   worker.onmessage=({data:m})=>{if(closed)return;if(m.type==='error'){error=Error(m.message);gate.reset();return;}if(m.type==='result'){if(gate.complete(m.id,performance.now())){latest=m;stale=0;}else if(++stale>=8)error=Error('Pose worker repeatedly late');}};
   }catch{worker?.terminate();worker=null;await main();}
  }else await main();
  return {

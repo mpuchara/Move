@@ -196,3 +196,11 @@ console.log(n+' assertions passed');
  save.ack(61,true);trace.sample(p,null,3050,16/9,true,{events:[]},'playing');trace.stop();
  check(save.flush(6100,true)&&writes[3].end===62,'RC19 final flush without waiting');save.ack(62,true);check(!save.pending,'RC19 all samples acknowledged');
 }
+
+{
+ const slow=createMotion();for(let t=0;t<=1700;t+=50)slow.update(p,t);
+ let q;for(let t=2000;t<6500;t+=350){const leg=Math.floor((t-2000)/350)%2;const sample=p.map((v,i)=>({...v,y:v.y-([25+leg,27+leg].includes(i)?.035:0)}));q=slow.update(sample,t);}
+ check(q.pace>.4,'RC20 slow inference still recognizes cadence');
+ const trace=createMotionTrace(),writes=[],save=createTraceAutosave(trace,(json,end)=>writes.push(end));trace.start();trace.sample(null,null,0,1,true,null,'lost',{reason:'no-pose-result'});
+ check(save.flush(0)&&JSON.parse(trace.export()).frames[0].health.reason==='no-pose-result','RC20 no-pose heartbeat saved');check(save.flush(8100)&&writes.length===2,'RC20 missing ACK retries');
+}

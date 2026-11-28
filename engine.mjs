@@ -135,12 +135,12 @@ export function createMotion(){
   const rawLane=off+clamp(lean,-.65,.65)*(pace>.25?.58:.95);
   // Speed-adaptive smoothing: small jitter is suppressed, deliberate moves pass almost immediately.
   const laneDelta=Math.abs(rawLane-filteredLane);filteredLane+= (rawLane-filteredLane)*(laneDelta>.16?.92:laneDelta>.07?.65:.28);if(Math.abs(rawLane)<.045)filteredLane=rawLane;const lateral=filteredLane;
-  const dt=prev?(t-prev.t)/1000:0,valid=dt>.008&&dt<.25&&lastSeen!==null&&t-lastSeen<300;
+  const dt=prev?(t-prev.t)/1000:0,valid=dt>.008&&dt<.55&&lastSeen!==null&&t-lastSeen<600;
   const vy=valid?(rise-prev.rise)/dt:0,shoulderRise=(base.shoulder-shoulder)/s,bothFeet=ankles?Math.min((base.leftFoot-y(27))/s,(base.rightFoot-y(28))/s):0;
-  if(!valid){jumpArmed=false;handsStart=null;duckStart=null;duck=false;}
+  if(!valid||dt>=.25){jumpArmed=false;handsStart=null;duckStart=null;duck=false;}
   // Returning after a stalled capture must not convert stale motion into a fresh gesture.
   if(!valid&&prev&&dt>=.25){pace=0;lastLeg=0;lastStep=-1e9;quietSince=null;}
-  if(rise<.065&&(!ankles||footRise<.065)&&valid&&reliable)jumpArmed=true;
+  if(rise<.065&&(!ankles||footRise<.065)&&valid&&dt<.25&&reliable)jumpArmed=true;
   const diff=knees?(y(25)-y(26))/s-(base.kneeDiff||0):0,ankle=ankles?(y(27)-y(28))/s-(base.ankleDiff||0):0;
   // Alternating knees, ankles and optional 3D flexion vote for a step; no single noisy joint owns pace.
   const k=Math.abs(diff),f=Math.abs(ankle),r=thresholds.run,flexDelta=flex!==null&&base.flex!==null?flex-base.flex:0;
@@ -161,7 +161,7 @@ export function createMotion(){
    const runningJump=pace<.25||(!leg&&Math.abs(ankle)<.12&&bothFeet>Math.max(.035,thresholds.jump*.55))||(bothFeet>.16&&Math.abs(ankle)<.16);
    // If feet are hidden, require a stronger synchronous torso lift and neutral knees.
    const obscuredJump=!ankles&&knees&&rise>thresholds.jump*1.65&&shoulderRise>thresholds.jump*1.40&&vy>.75&&k<r*.8&&pace<.25;
-   if(jumpArmed&&t-lastJump>420&&rise>thresholds.jump&&(bilateral&&runningJump&&(fastRise||bothFeet>.09)||obscuredJump)){events.push('jump');lastJump=t;jumpArmed=false;duckStart=null;duck=false;}
+   if(jumpArmed&&dt<.25&&t-lastJump>420&&rise>thresholds.jump&&(bilateral&&runningJump&&(fastRise||bothFeet>.09)||obscuredJump)){events.push('jump');lastJump=t;jumpArmed=false;duckStart=null;duck=false;}
   }
   const bothBent=ka!==null&&kb!==null&&ka<2.35&&kb<2.35;
   if((drop>thresholds.duck||(bothBent&&drop>thresholds.duck*.65))&&vy<.8&&t-lastJump>350){if(duckStart===null)duckStart=t;}
@@ -200,10 +200,10 @@ export function createMotionTrace(limit=720,minInterval=50){
  const pack=(p,ids)=>ids.map(i=>p?.[i]?[quant(p[i].x),quant(p[i].y),quant(p[i].z),quant(p[i].visibility??1)]:null);
  function start(){frames=[];last=-Infinity;origin=null;sequence=0;on=true;}
  function stop(){on=false;}
- function sample(p,world,t,aspect,mirror,result,mode){
+ function sample(p,world,t,aspect,mirror,result,mode,extra=null){
   if(!on||!Number.isFinite(t)||t<last||t-last<minInterval&&!result?.events?.length)return;
   if(origin===null)origin=t;last=t;
-  const frame={seq:++sequence,t:Math.round(t-origin),a:quant(aspect),m:mirror?1:0,mode,p:pack(p,indices),w:pack(world,worldIndices),lane:result?.lane??0,pace:quant(result?.pace),duck:!!result?.duck,full:!!result?.full,usable:!!result?.usable,events:[...(result?.events||[])]};
+  const frame={seq:++sequence,t:Math.round(t-origin),a:quant(aspect),m:mirror?1:0,mode,p:pack(p,indices),w:pack(world,worldIndices),lane:result?.lane??0,pace:quant(result?.pace),duck:!!result?.duck,full:!!result?.full,usable:!!result?.usable,events:[...(result?.events||[])],...(extra?{health:extra}:{})};
   frames.push(frame);if(frames.length>limit)frames.shift();
  }
  return {start,stop,sample,get active(){return on;},get count(){return frames.length;},get sequence(){return sequence;},batch(after=0){return {format:'move-motion-trace',version:1,scale:1000,indices,worldIndices,frames:frames.filter(f=>f.seq>after)};},export(){return JSON.stringify({format:'move-motion-trace',version:1,scale:1000,indices,worldIndices,frames});}};
@@ -211,10 +211,10 @@ export function createMotionTrace(limit=720,minInterval=50){
 
 // Autosave only sends new samples; a failed write is retried on the next flush.
 export function createTraceAutosave(trace,write,interval=3000){
- let sent=0,last=-Infinity,busy=false;
- return {reset(){sent=0;last=-Infinity;busy=false;},flush(now,force=false){if(busy||trace.sequence<=sent||(!force&&now-last<interval))return false;
+ let sent=0,last=-Infinity,busy=false,inflight=0;
+ return {reset(){sent=0;last=-Infinity;busy=false;inflight=0;},flush(now,force=false){if(busy&&now-last>8000)busy=false;if(busy||trace.sequence<=sent||(!force&&now-last<interval))return false;
  const batch=trace.batch(sent);if(!batch.frames.length)return false;
- const end=batch.frames[batch.frames.length-1].seq;last=now;busy=true;
+ const end=batch.frames[batch.frames.length-1].seq;last=now;busy=true;inflight=end;
  try{write(JSON.stringify(batch),end);}catch{busy=false;return false;}return true;},
- ack(end,ok){if(ok&&Number.isSafeInteger(end))sent=Math.max(sent,end);busy=false;},get pending(){return trace.sequence>sent;}};
+ ack(end,ok){if(ok&&Number.isSafeInteger(end))sent=Math.max(sent,end);if(end===inflight)busy=false;},get pending(){return trace.sequence>sent;}};
 }

@@ -66,13 +66,14 @@ public final class MainActivity extends Activity {
             org.json.JSONArray frames=batch.getJSONArray("frames");
             if(frames.length()==0||frames.length()>720||frames.getJSONObject(frames.length()-1).getLong("seq")!=end)throw new IOException("Invalid batch");
             boolean fresh=!session.equals(motionSession);
-            String name="MOVE-motion-"+session+".jsonl";
+            String name="MOVE-motion-"+session+".txt";
             if(fresh){
                 motionSession="";motionUri=null;motionFile=null;motionWritten=0;
                 if(android.os.Build.VERSION.SDK_INT>=29){
                     android.content.ContentValues values=new android.content.ContentValues();
                     values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,name);
-                    values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"application/octet-stream");
+                    values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"text/plain");
+                    values.put(android.provider.MediaStore.MediaColumns.IS_PENDING,1);
                     values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,android.os.Environment.DIRECTORY_DOWNLOADS);
                     motionUri=getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
                     if(motionUri==null)throw new IOException("Cannot create download");
@@ -91,11 +92,12 @@ public final class MainActivity extends Activity {
                 try(java.io.OutputStream out=motionUri!=null?getContentResolver().openOutputStream(motionUri,"wa"):new java.io.FileOutputStream(motionFile,true)){
                     if(out==null)throw new IOException("No output");out.write(bytes);out.flush();
                 }
+                if(motionUri!=null){android.content.ContentValues published=new android.content.ContentValues();published.put(android.provider.MediaStore.MediaColumns.IS_PENDING,0);getContentResolver().update(motionUri,published,null,null);}
                 motionWritten=end;
                 if(motionFile!=null)android.media.MediaScannerConnection.scanFile(MainActivity.this,new String[]{motionFile.getAbsolutePath()},null,null);
             }
             motionStatus(session,end,true,"Pobrane/"+name);
-        }catch(Exception e){motionStatus(session,end,false,"Błąd zapisu do Pobranych: "+e.getClass().getSimpleName());}
+        }catch(Exception e){motionStatus(session,end,false,"Błąd zapisu do Pobranych: "+e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage()));}
     }
     private final class BackupBridge {
         @android.webkit.JavascriptInterface public boolean motionReady(){return android.os.Build.VERSION.SDK_INT>=29||checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)==PackageManager.PERMISSION_GRANTED;}
