@@ -1,12 +1,12 @@
 # MOVE — Rail Rush
 
-**v0.8.0 | Railway routes and rooftop running** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v0.9.0 | Three-game motion arcade** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
-## Android APK (v0.8.0 development build)
+## Android APK (v0.9.0 development build)
 
-[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-0.8.0-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
+[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-0.9.0-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
 
 The app uses an Android Activity and isolated WebView (no INTERNET permission), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
 
@@ -18,6 +18,14 @@ gradle -p android :app:assembleDebug
 ```
 
 See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistribution terms and set up a stable private signing key before production distribution.
+
+## New in v0.9.0
+
+- Select a player, then select Rail Rush, Boxing or Goalkeeper. All three use the same camera and calibration lifecycle, quality settings and offline Android shell.
+- Boxing: 30-second target practice. Bend and extend an arm toward the lit left/right target. The detector uses elbow angle, extension speed and a cooldown; it is a lightweight 2D landmark heuristic, not validated on hardware. No physical contact is needed. Demo controls: left/right arrows.
+- Goalkeeper: 30-second rounds, six hand-position zones relative to the shoulders and hips. Move hands to the ball's target zone before arrival. Demo controls: hold 1–6 or use the on-screen zone buttons.
+- Difficulty adjusts target duration; combos award extra points. Separate per-player, per-difficulty sport bests and cumulative hits; demo mode does not update records. Existing Rail Rush progression is retained.
+- Clear space around the player; use gentle arm movements. The new games are prototypes and require real-camera validation.
 
 ## New in v0.8.0
 
