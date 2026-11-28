@@ -19,7 +19,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}button:hover{filt
 #status{background:#10263ed9;border-radius:100px;padding:.4em .8em;white-space:nowrap;font-size:.8em}
 #full,#pause{font-size:.9em;padding:.35em .65em}
 #panel{pointer-events:auto;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:60%;max-height:88%;overflow:auto;background:linear-gradient(150deg,#10263ff2,#142d42f2);border:1px solid #6bacc05e;border-radius:clamp(12px,2.4cqw,30px);box-shadow:0 15px 65px #091c3b66;padding:2.6cqw;text-align:center}
-#panel[data-mode="calibrating"],#panel[data-mode="ready"]{left:34%;width:57%}
+#panel[data-mode="calibrating"],#panel[data-mode="ready"],#panel[data-mode="personal"]{left:34%;width:57%}
 .eyebrow{font-size:clamp(8px,1.2cqw,14px);font-weight:900;letter-spacing:.23em;color:#54e2c7;text-transform:uppercase}
 h1{font-size:clamp(18px,5.6cqw,72px);line-height:.98;letter-spacing:-.055em;font-style:italic;margin:.18em 0 .25em;color:white}
 #panel:not([data-mode="menu"]) h1{font-size:clamp(16px,3.8cqw,48px)}
@@ -44,13 +44,20 @@ h1{font-size:clamp(18px,5.6cqw,72px);line-height:.98;letter-spacing:-.055em;font
 #touch div{display:flex;gap:.5em}#touch button{font-size:clamp(12px,2.1cqw,28px);background:#10263cbd;min-width:5.7cqw;padding:.5em;user-select:none;touch-action:none}
 #rotate{display:none;position:absolute;bottom:3%;left:0;right:0;text-align:center;color:#a8c9d8;font-size:14px;pointer-events:none}
 @media (orientation:portrait){#rotate{display:block}}
+#camSelect{pointer-events:auto;font:inherit;color:#eafaff;background:#224158;border:1px solid #6bacc05e;border-radius:8px;padding:.4em;max-width:100%}
+#diagnostic{font-size:.85em;padding:.35em .6em}
+#videoBox{position:relative;width:100%;aspect-ratio:4/3}
+#camera{height:100%;width:100%;position:absolute;inset:0}
+#skeleton{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#diag{margin:.5em 0 0;white-space:pre-wrap;text-align:left;font:clamp(8px,1.1cqw,14px)/1.4 ui-monospace,monospace;color:#c6fce9}
+#panel[data-mode="personal"] #msg{font-size:clamp(12px,2.1cqw,26px)}
 </style>
 </head>
 <body>
 <main id="stage">
 <canvas id="scene" width="1280" height="720" aria-label="Gra Rail Rush"></canvas>
 <div id="overlay">
-<div id="top"><span id="brand">MOVE<span style="color:#49e2b9">.</span></span><span id="status">MOVE • v0.1.0</span><div><button id="pause" hidden aria-label="Pauza">Ⅱ</button> <button id="full" aria-label="Pełny ekran">⛶</button></div></div>
+<div id="top"><span id="brand">MOVE<span style="color:#49e2b9">.</span></span><span id="status">MOVE • v0.2.0</span><div><button id="diagnostic" hidden aria-pressed="false" aria-label="Diagnostyka kamery">AI</button> <button id="pause" hidden aria-label="Pauza">Ⅱ</button> <button id="full" aria-label="Pełny ekran">⛶</button></div></div>
 <div id="hud" hidden>
 <div class="stat"><small>Punkty</small><b id="score">0</b></div>
 <div class="stat"><small>Dystans</small><b id="distance">0 m</b></div>
@@ -63,9 +70,9 @@ h1{font-size:clamp(18px,5.6cqw,72px);line-height:.98;letter-spacing:-.055em;font
 <div class="eyebrow">MOVE / Motion games</div>
 <h1 id="title">RAIL RUSH</h1>
 <p id="msg">Biegnij, skacz, omijaj pociągi.</p>
-<div id="buttons"><button id="primary">Uruchom kamerę</button><button id="demo">Tryb testowy</button><button id="recal" hidden>Kalibruj</button><button id="back" hidden>Menu</button></div>
+<div id="buttons"><button id="primary">Uruchom kamerę</button><button id="demo">Tryb testowy</button><button id="personal" hidden>Kalibracja ruchów</button><select id="camSelect" aria-label="Kamera"><option value="user">Przednia kamera</option><option value="environment">Tylna kamera</option></select><button id="recal" hidden>Kalibruj</button><button id="back" hidden>Menu</button></div>
 </section>
-<aside id="preview" hidden><video id="camera" autoplay muted playsinline></video><p id="guide">Pokaż całą sylwetkę</p><div class="track"><i id="calbar"></i></div></aside>
+<aside id="preview" hidden><div id="videoBox"><video id="camera" autoplay muted playsinline></video><canvas id="skeleton"></canvas></div><p id="guide">Pokaż całą sylwetkę</p><div class="track"><i id="calbar"></i></div><pre id="diag" hidden></pre></aside>
 <div id="touch" hidden><div><button data-key="ArrowLeft">←</button><button data-key="ArrowRight">→</button></div><div><button data-key="ArrowDown">↓</button><button data-key="ArrowUp">↑</button><button data-key="j">JET</button></div></div>
 </div>
 <div id="rotate">Obróć telefon poziomo i włącz udostępnianie ekranu na TV.</div>
