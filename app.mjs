@@ -32,7 +32,7 @@ import {createGame,createMotion} from './engine.mjs';
  function advancePersonal(now){const step=steps[calibrationIndex];const ok=motion.tune(step[0],calibrationSamples);lastGesture=ok?'Próg '+step[0]+' zapisany':'Próg domyślny: '+step[0];lastGestureAt=now;calibrationIndex++;calibrationSamples=[];calibrationAt=now;if(calibrationIndex===steps.length){setMode('ready');show('Gotowi do startu?','Kalibracja zakończona. Wróć na środek i unieś obie ręce.','Start');}else show('Kalibracja ruchów '+(calibrationIndex+1)+'/4',steps[calibrationIndex][1]+' • 5 sekund.');}
  function startRun(){game=createGame();if(cameraMode&&Number.isInteger(pose.lane))game.g.lane=pose.lane;keys.clear();setMode('playing');status.textContent=cameraMode?'Kamera • lokalne AI':'Tryb testowy';}
  function pause(){setMode('paused');show('Pauza','Odpocznij. Upewnij się, że masz wolne miejsce przed telewizorem.','Wznów');}
- function resume(){if(cameraMode&&!pose.visible){setMode('lost');show('Wróć do kadru','Pokaż całą sylwetkę. Gra wznowi się automatycznie.');return;}setMode('playing');}
+ function resume(){if(cameraMode&&!pose.full){setMode('lost');show('Wróć do kadru','Pokaż całą sylwetkę. Gra wznowi się automatycznie.');return;}setMode('playing');}
  function ended(){best=Math.max(best,Math.floor(game.g.score));try{localStorage.setItem('move.best',String(best))}catch{}setMode('ended');show('Koniec biegu',Math.floor(game.g.distance)+' m • '+game.g.coins+' monet • '+Math.floor(game.g.score)+' pkt • Rekord '+best,'Zagraj ponownie');}
  $('primary').onclick=()=>{if(mode==='menu')startCamera();else if(mode==='ready')startRun();else if(mode==='paused')resume();else if(mode==='ended'){if(cameraMode)calibrate();else startRun();}};
  $('demo').onclick=async()=>{if(busy)return;cameraMode=false;await full();await keepAwake();startRun();};
@@ -40,7 +40,7 @@ import {createGame,createMotion} from './engine.mjs';
  $('recal').onclick=()=>{if(cameraMode&&!busy)calibrate();};
  $('personal').onclick=startPersonal;
  $('diagnostic').onclick=()=>{diagnostics=!diagnostics;$('diagnostic').setAttribute('aria-pressed',String(diagnostics));setMode(mode);};
- $('camSelect').onchange=e=>{face=e.target.value;mirror=face==='user';video.style.transform=mirror?'scaleX(-1)':'none';};
+ $('camSelect').onchange=e=>{face=e.target.value;mirror=true;video.style.transform='scaleX(-1)';};
  function keyAction(k){
   if(k==='ArrowLeft'||k==='a')game.action('left');
   if(k==='ArrowRight'||k==='d')game.action('right');
@@ -61,13 +61,13 @@ import {createGame,createMotion} from './engine.mjs';
    guide.textContent=!pose.visible?'Pokaż głowę, biodra, kolana i stopy w kadrze.':pose.ready?'Gotowe! Unieś obie ręce nad głowę.':'Nie ruszaj się • kalibracja '+Math.round(pose.progress*100)+'%';
    if(mode==='calibrating'&&pose.ready){setMode('ready');show('Gotowi do startu?','Biegnij w miejscu, przesuń się w lewo/prawo, skocz lub schyl się. Unieś obie ręce, aby zacząć.','Start');readySince=now;}
    if(mode==='personal'){const seconds=(now-calibrationAt)/1000;if(seconds>1&&pose.full&&pose.metrics)calibrationSamples.push(pose.metrics[steps[calibrationIndex][0]]);$('calbar').style.width=Math.min(100,seconds/5*100)+'%';guide.textContent=steps[calibrationIndex][1]+' • '+Math.max(0,Math.ceil(5-seconds))+' s';if(seconds>=5)advancePersonal(now);}
-   else if(mode==='ready'&&pose.events.includes('hands'))startRun();
+   else if(mode==='ready'&&pose.events.includes('hands')&&pose.full&&pose.lane===0)startRun();
    else if(mode==='playing'){
     if(pose.visible&&Number.isInteger(pose.lane))game.g.lane=pose.lane;
     for(const a of pose.events)if(a!=='left'&&a!=='right')game.action(a==='hands'?'jet':a);
-   }else if(mode==='lost'&&pose.visible){resume();}
+   }else if(mode==='lost'&&pose.full){resume();}
    status.textContent=pose.visible?'AI • '+(pose.ready?'sylwetka OK':'kalibracja'):'AI • poza kadrem';
-  }catch(e){diagnosticError=String(e.message||e);pose.visible=false;if(['playing','calibrating','ready','personal'].includes(mode)){setMode('paused');show('Problem z rozpoznawaniem',String(e.message||e),'Wznów');}}
+  }catch(e){diagnosticError=String(e.message||e);pose.visible=false;if(['playing','calibrating','ready','personal'].includes(mode)){setMode('paused');show('Problem z rozpoznawaniem',String(e.message||e)+' • Spróbuj ponownie z menu.');}}
  }
  function drawSkeleton(p){if(preview.hidden)return;const c=$('skeleton'),w=c.width=video.videoWidth||640,h=c.height=video.videoHeight||480,d=c.getContext('2d');if(!p)return;d.strokeStyle='#4de2bf';d.fillStyle='#ffdc6b';d.lineWidth=3;const good=i=>p[i]&&(p[i].visibility??1)>.55;const x=i=>(mirror?1-p[i].x:p[i].x)*w,y=i=>p[i].y*h;for(const [a,b] of [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]])if(good(a)&&good(b)){d.beginPath();d.moveTo(x(a),y(a));d.lineTo(x(b),y(b));d.stroke();}for(let i=0;i<p.length;i++)if(good(i)){d.beginPath();d.arc(x(i),y(i),4,0,Math.PI*2);d.fill();}}
  // Perspective renderer: original procedural graphics, no copied assets.
