@@ -151,3 +151,23 @@ const tv=createTvQuality();check(tv.settings().width===960&&tv.settings().fps===
 const response=createGame(()=>.5);response.g.next=1e6;for(let i=0;i<8;i++)response.step(.025,{pace:1});check(response.g.speed>2.5,'RC15 responsive acceleration');response.g.lane=1;for(let i=0;i<4;i++)response.step(.025,{pace:1});check(response.g.x>.85,'RC15 quick lane response');for(let i=0;i<40;i++)response.step(.025,{pace:0});check(response.g.speed<.5,'RC15 fast stop');
 }
 console.log(n+' assertions passed');
+
+// RC17: low-amplitude jogging under variable sampling and intermittent lower-joint occlusion.
+{
+ const ctl=createMotion();let q;for(let t=0;t<=1700;t+=50)q=ctl.update(p,t);
+ let jumps=0,minPace=1;
+ for(let t=1750;t<9000;t+=67){
+  const phase=(t-1750)/420,leg=Math.floor(phase)%2,amp=.016*Math.abs(Math.sin(Math.PI*phase));
+  const sample=p.map((v,i)=>({...v,y:v.y-(i===25+leg?amp:i===27+leg?amp*.65:0)+([11,12,23,24].includes(i)?-.006*Math.sin(phase*Math.PI*2):0),visibility:(i===27||i===28)&&Math.floor(t/470)%3===1?.2:1}));
+  q=ctl.update(sample,t);jumps+=q.events.filter(x=>x==='jump').length;if(t>3500)minPace=Math.min(minPace,q.pace);
+ }
+ check(minPace>.30&&jumps===0,'RC17 gentle cadence survives missing ankles without phantom jump');
+ for(let t=9000;t<11500;t+=50)q=ctl.update(p,t);check(q.pace<.05,'RC17 cadence expires at rest');
+ const d=createMotion();for(let t=0;t<=1700;t+=50)d.update(p,t);
+ let n=0;for(let t=1750;t<4000;t+=50){const lifted=p.map((v,i)=>({...v,y:v.y-([25,27].includes(i)&&Math.floor(t/200)%2?.023:0)}));q=d.update(lifted,t);n+=q.events.filter(x=>x==='jump').length;}
+ check(n===0&&q.pace<.1,'RC17 repeated same-side lift cannot sustain pace');
+ const a=createMotion();for(let t=0;t<=1700;t+=50)a.update(p,t);
+ const kneeOnly=p.map((v,i)=>({...v,visibility:[27,28].includes(i)?0:1}));
+ q=a.update(kneeOnly,1750);check(q.usable&&!q.full,'RC17 knees-only still usable');
+ q=a.update([],1800);check(!q.usable&&!q.visible,'RC17 lost whole body stops');
+}
