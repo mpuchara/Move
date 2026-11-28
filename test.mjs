@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createProgress} from './progress.mjs';
+import {createProfiles} from './profiles.mjs';
 import {createGame,createMotion,DIFFICULTIES,POWERUPS,MISSIONS} from './engine.mjs';
 let n=0;const check=(ok,name)=>{assert.ok(ok,name);n++;};
 const a=createGame(()=>.4);
@@ -46,4 +47,12 @@ power.g.distance=201;power.g.objects=[];power.step(.05);check(power.g.missionDon
 const pass=createGame(()=>.4);pass.g.objects=[{type:'train',lane:1,z:-11,length:9}];pass.step(.05);check(pass.g.dodges===1,'obstacle passed');pass.step(.05);check(pass.g.dodges===1,'obstacle counted once');
 for(const level of Object.keys(DIFFICULTIES)){let seed=91;const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);const world=createGame(rand,level);let safe=true;for(let i=0;i<80;i++){world.g.distance=i*24;world.g.objects=world.g.objects.filter(o=>!o.hit);world.step(.01);const solids=world.g.objects.filter(o=>['train','gate','hurdle'].includes(o.type));for(const coin of world.g.objects.filter(o=>['coin','pack','magnet','armor','boost'].includes(o.type))){if(solids.some(o=>o.lane===coin.lane&&coin.z>=o.z-.5&&coin.z<=o.z+o.length+.5))safe=false;}}check(safe,'clear pickup routes '+level);}
 const prog=createProgress();check(!prog.choose('hero'),'locked trail cannot be selected');const awards=prog.record({distance:1100,coins:100,missionDone:Array(10),difficulty:'normal',score:500});check(awards.length===4,'lifetime achievements unlock');check(prog.choose('hero'),'unlocked trail selectable');check(createProgress(prog.data).data.trail==='hero','progress reload');prog.record({distance:20,coins:2,missionDone:[],difficulty:'easy',score:50});check(prog.data.best.normal===500&&prog.data.best.easy===50,'difficulty records separate');check(createProgress({runs:-1,coins:'invalid',trail:'hero'}).data.trail==='first','invalid locked trail sanitized');
+const family=createProfiles(null,{runs:3,distance:250,best:{normal:100}},'easy');
+check(family.slots.length===4,'four profiles');check(family.slots[0].progress.runs===3&&family.slots[0].difficulty==='easy','legacy migration');check(!family.slots[1].progress.runs,'other slots empty');
+check(family.select(-1)===null&&family.select(4)===null,'invalid player rejected');check(family.edit(1,{name:'  Ada  ',avatar:'🤖',outfit:'space'}),'edit profile');check(family.slots[1].name==='Ada'&&family.outfit(1).id==='space','profile customization');
+const second=createProgress(family.slots[1].progress);const result={distance:420,coins:21,score:890,jumps:12,activeSeconds:96.7,difficulty:'hard',missionDone:['distance']};second.record(result);family.slots[1].progress=second.data;family.record(1,result,'2026-11-28T12:00:00Z');
+check(family.slots[1].seconds===96&&family.slots[1].jumps===12,'activity counters');check(family.slots[0].history.length===0&&family.slots[0].progress.runs===3,'profile isolation');
+const restored=createProfiles(JSON.parse(JSON.stringify(family.serialize())),{runs:99});check(restored.slots[1].progress.best.hard===890&&restored.slots[1].history[0].distance===420,'profile reload');check(restored.slots[0].progress.runs===3,'legacy not reapplied');check(restored.slots[1].avatar==='🤖'&&restored.outfit(1).id==='space','customization reload');
+for(let i=0;i<35;i++)restored.record(2,result,'2026-11-28');check(restored.slots[2].history.length===30&&restored.slots[2].seconds===35*96,'history bounded without losing totals');
+restored.edit(2,{name:'',avatar:'invalid',outfit:'invalid'});check(restored.slots[2].name==='Gracz 3'&&restored.outfit(2).id==='classic','invalid customization sanitized');
 console.log(n+' assertions passed');
