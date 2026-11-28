@@ -9,7 +9,7 @@ mkdir -p "$DEST/mediapipe"
 for f in index.html app.mjs engine.mjs audio.mjs progress.mjs profiles.mjs performance.mjs sports.mjs menu-gestures.mjs pose-pipeline.mjs pose-worker.js renderer.mjs sync.mjs receiver.html receiver.mjs LICENSE; do
   cp "$ROOT/$f" "$DEST/$f"
 done
-npx --yes esbuild@0.25.0 "$ROOT/receiver.mjs" --bundle --target=chrome49 --format=iife --banner:js="$(cat "$ROOT/receiver-compat.js")" --outfile="$DEST/receiver.bundle.js"
+npx --yes esbuild@0.25.0 "$ROOT/receiver.mjs" --bundle --target=chrome58 --format=iife --banner:js="$(cat "$ROOT/receiver-compat.js")" --outfile="$DEST/receiver.bundle.js"
 npm pack --ignore-scripts --pack-destination "$TMP" @mediapipe/tasks-vision@0.10.21
 tar -xzf "$TMP/mediapipe-tasks-vision-0.10.21.tgz" -C "$TMP"
 cp "$TMP/package/vision_bundle.mjs" "$DEST/mediapipe/"

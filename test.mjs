@@ -121,4 +121,13 @@ const ordering=createSnapshotBuffer();check(ordering.push({at:200,state:sa})&&!o
 const workerPerf=createPerformance('auto');for(let t=0;t<5000;t+=17)workerPerf.sample(t,5,null,true,190);check(workerPerf.settings().name==='Eco','RC9 worker sample age reduces quality');
 console.log('RC9 soak: max objects='+maxObjects+', runs='+ (run+1)+', snapshots='+seq);
 }
+{
+const gentle=createMotion();let poseLow;for(let t=0;t<=1700;t+=33)poseLow=gentle.update(p,t,16/9);
+const gentleStride=side=>p.map((v,i)=>({...v,y:v.y-(i===25+side?.023:i===27+side?.012:0)}));
+for(let t=1750;t<4750;t+=33)poseLow=gentle.update(gentleStride(Math.floor((t-1750)/420)%2),t,16/9);
+check(poseLow.pace>.5,'RC12 low amplitude jogging sustains pace');
+for(let t=4750;t<6800;t+=33)poseLow=gentle.update(p,t,16/9);check(poseLow.pace<.05,'RC12 standing stops jogging');
+const still=createMotion();for(let t=0;t<4000;t+=33){const noise=p.map((v,i)=>({...v,y:v.y+(i%2?.002:-.002)*Math.sin(t/80)}));poseLow=still.update(noise,t,16/9);}check(poseLow.pace===0,'RC12 small pose noise does not run');
+const held=createMotion();for(let t=0;t<=1700;t+=33)held.update(p,t,16/9);for(let t=1750;t<4750;t+=33)poseLow=held.update(gentleStride(0),t,16/9);check(poseLow.pace<.05,'RC12 held leg cannot sustain running');
+}
 console.log(n+' assertions passed');

@@ -96,14 +96,14 @@ export function createGame(random=Math.random,difficulty='normal',allowanceMs=0)
 }
 
 export function createMotion(){
- const defaults={lane:.65,jump:.20,duck:.32,run:.17};
+ const defaults={lane:.65,jump:.20,duck:.32,run:.075};
  let thresholds={...defaults},base=null,samples=[],start=0,prev=null,lane=0,lastJump=-1e9,duckStart=null,handsStart=null,handsLatched=false,lastStep=-1e9,lastLeg=0,pace=0,lastSeen=null,jumpArmed=true,duck=false,legAt=-1e9,partialSince=null;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const percentile=(xs,p)=>{const a=xs.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?a[Math.floor((a.length-1)*p)]:0;};
  function tune(kind,values){
   const v=percentile(values.map(x=>Math.abs(x)),.85);
-  if(values.filter(Number.isFinite).length<6||v<({lane:.24,jump:.12,duck:.18,run:.12}[kind]??Infinity))return false;
-  const cfg={lane:[.55,.3,1.1],jump:[.48,.13,.36],duck:[.52,.20,.75],run:[.48,.10,.32]}[kind];
+  if(values.filter(Number.isFinite).length<6||v<({lane:.24,jump:.12,duck:.18,run:.06}[kind]??Infinity))return false;
+  const cfg={lane:[.55,.3,1.1],jump:[.48,.13,.36],duck:[.52,.20,.75],run:[.40,.045,.12]}[kind];
   if(!cfg)return false;
   thresholds[kind]=clamp(v*cfg[0],cfg[1],cfg[2]);return true;
  }
@@ -124,8 +124,8 @@ export function createMotion(){
    if(samples.length&&t-samples[samples.length-1].at>250){samples=[];start=t;}
    const anchor=samples[0];
    if(anchor&&(Math.abs(hip-anchor.hip)>sh*.17||Math.abs(center-anchor.center)>sh*.20||Math.abs(sh-anchor.sh)>anchor.sh*.15)){samples=[];start=t;}
-   samples.push({hip,shoulder,center,sh,feet,at:t});
-   if(t-start>=1500&&samples.length>=12){base={};for(const k of ['hip','shoulder','center','sh','feet'])base[k]=percentile(samples.map(v=>v[k]),.5);lastSeen=t;}
+   samples.push({hip,shoulder,center,sh,feet,kneeDiff:(y(25)-y(26))/sh,ankleDiff:(y(27)-y(28))/sh,at:t});
+   if(t-start>=1500&&samples.length>=12){base={};for(const k of ['hip','shoulder','center','sh','feet','kneeDiff','ankleDiff'])base[k]=percentile(samples.map(v=>v[k]),.5);lastSeen=t;}
    return {ready:!!base,visible:true,full,progress:Math.min(1,(t-start)/1500),pace:0,duck:false,events:[],lane};
   }
   const events=[],s=base.sh,rise=(base.hip-hip)/s,footRise=(base.feet-feet)/s,drop=Math.max((hip-base.hip)/s,(shoulder-base.shoulder)/s),off=(center-base.center)/s,lean=(avg(x(11),x(12))-center)/s;
@@ -134,8 +134,9 @@ export function createMotion(){
   const vy=valid?(rise-prev.rise)/dt:0;
   if(!valid){jumpArmed=false;handsStart=null;duckStart=null;}
   if(rise<.09&&footRise<.08&&valid)jumpArmed=true;
-  const diff=legs?(y(25)-y(26))/s:0,ankle=legs?(y(27)-y(28))/s:0;
-  const leg=Math.abs(diff)>thresholds.run&&Math.abs(ankle)>.11&&Math.sign(diff)===Math.sign(ankle)?Math.sign(diff):0;
+  const diff=legs?(y(25)-y(26))/s-(base.kneeDiff||0):0,ankle=legs?(y(27)-y(28))/s-(base.ankleDiff||0):0;
+  // Small steps: either coherent knee/ankle motion or a clear lift of one joint. Static poses cannot retrigger.
+  const knee=Math.abs(diff),foot=Math.abs(ankle),coherent=Math.sign(diff)===Math.sign(ankle),leg=coherent&&knee>thresholds.run&&foot>.035?Math.sign(diff):knee>thresholds.run*1.65?Math.sign(diff):foot>thresholds.run*1.65?Math.sign(ankle):0;
   if(valid&&full){
    let target=lane;
    if(lateral< -thresholds.lane)target=-1;else if(lateral>thresholds.lane)target=1;else if(Math.abs(lateral)<thresholds.lane*.50)target=0;
@@ -145,13 +146,14 @@ export function createMotion(){
   if(drop>thresholds.duck&&vy<.8&&t-lastJump>350){if(duckStart===null)duckStart=t;}
   else if(drop<thresholds.duck*.65||vy>.8){duckStart=null;duck=false;}
   if(duckStart!==null&&t-duckStart>=120)duck=true;
-  if(valid&&!duck&&leg&&leg!==lastLeg&&t-lastStep>110){
-   if(lastLeg&&t-lastStep<1050){const cadence=clamp(350/(t-lastStep),.28,1);pace=Math.max(pace,pace*.30+cadence*.70);}
-   else pace=Math.max(pace,.25);
+  if(valid&&!duck&&!leg&&knee<thresholds.run*.55&&foot<thresholds.run*.55)lastLeg=0;
+  if(valid&&!duck&&leg&&leg!==lastLeg&&t-lastStep>100){
+   if(t-lastStep<1500){const cadence=clamp(420/(t-lastStep),.40,1);pace=Math.max(pace,pace*.30+cadence*.70);}
+   else pace=Math.max(pace,.45);
    lastStep=t;lastLeg=leg;legAt=t;
   }
   if(!full)pace=0;
-  if(t-lastStep>600)pace=Math.max(0,pace-(valid?dt:0)*2.0);
+  if(t-lastStep>850)pace=Math.max(0,pace-(valid?dt:0)*2.5);
   const hands=visible(15)&&visible(16)&&y(15)<y(0)-.025&&y(16)<y(0)-.025;
   if(hands&&valid&&full){if(handsStart===null)handsStart=t;if(!handsLatched&&t-handsStart>=450){events.push('hands');handsLatched=true;}}
   else if(!hands){handsStart=null;handsLatched=false;}
