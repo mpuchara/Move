@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10263e">
+<title>MOVE • Rail Rush</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;color:#f5fbff;background:#0b1c2b}
+body{margin:0;overscroll-behavior:none;overflow:hidden}
+#stage{position:absolute;inset:0;display:grid;place-items:center;background:#0b1c2b}
+#scene{width:100%;height:100%;object-fit:contain;display:block}
+#overlay{position:absolute;width:min(100vw,177.778vh);height:min(100vh,56.25vw);width:min(100dvw,177.778dvh);height:min(100dvh,56.25dvw);left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;overflow:hidden;container-type:size}
+button{pointer-events:auto;font:inherit;cursor:pointer;border:none;border-radius:12px;padding:.7em 1.15em;color:#eafaff;background:#224158;font-weight:750;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}button:hover{filter:brightness(1.13)}
+#top{position:absolute;top:3%;left:3%;right:3%;display:flex;align-items:center;justify-content:space-between;font-size:clamp(10px,1.65cqw,20px)}
+#brand{font-weight:1000;font-style:italic;letter-spacing:-.05em;color:white;text-shadow:0 2px 6px #143146;font-size:1.55em}
+#status{background:#10263ed9;border-radius:100px;padding:.4em .8em;white-space:nowrap;font-size:.8em}
+#full,#pause{font-size:.9em;padding:.35em .65em}
+#panel{pointer-events:auto;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:60%;max-height:88%;overflow:auto;background:linear-gradient(150deg,#10263ff2,#142d42f2);border:1px solid #6bacc05e;border-radius:clamp(12px,2.4cqw,30px);box-shadow:0 15px 65px #091c3b66;padding:2.6cqw;text-align:center}
+#panel[data-mode="calibrating"],#panel[data-mode="ready"]{left:34%;width:57%}
+.eyebrow{font-size:clamp(8px,1.2cqw,14px);font-weight:900;letter-spacing:.23em;color:#54e2c7;text-transform:uppercase}
+h1{font-size:clamp(18px,5.6cqw,72px);line-height:.98;letter-spacing:-.055em;font-style:italic;margin:.18em 0 .25em;color:white}
+#panel:not([data-mode="menu"]) h1{font-size:clamp(16px,3.8cqw,48px)}
+#msg{font-size:clamp(10px,1.8cqw,22px);line-height:1.4;margin:0 auto 1em;color:#d0e7f2;max-width:36em}
+#buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:.65em;font-size:clamp(10px,1.65cqw,19px)}
+#primary{background:#49e2b9;color:#102c38;box-shadow:0 4px 0 #139b81}
+#demo{background:#294d67}
+#back,#recal{background:transparent;color:#bfd6e2;border:1px solid #51768b}
+#preview{position:absolute;top:27%;right:3%;width:32%;background:#10263fe8;border:1px solid #85c7d2;border-radius:1.2cqw;padding:1cqw;text-align:center;pointer-events:none}
+#camera{width:100%;aspect-ratio:4/3;object-fit:contain;background:#081a2b;transform:scaleX(-1);border-radius:.7cqw;display:block}
+#guide{font-size:clamp(9px,1.35cqw,17px);margin:.5em 0;color:#e1f4fb}
+.track{height:.6cqw;min-height:3px;border-radius:99px;background:#102537;overflow:hidden}
+.track i{display:block;width:0;height:100%;background:#4de2bf;transition:width .12s}
+#hud{position:absolute;left:3%;right:3%;top:12%;display:flex;gap:.8cqw;justify-content:space-between;align-items:flex-start;font-size:clamp(10px,1.5cqw,20px)}
+.stat{background:#0b253bde;border:1px solid #a6d9e33b;border-radius:1cqw;padding:.55em .9em;min-width:9cqw}
+.stat small{display:block;text-transform:uppercase;font-size:.62em;font-weight:800;letter-spacing:.08em;color:#b9dbe8}.stat b{font-size:1.25em;white-space:nowrap}
+#hearts{color:#ff7587;letter-spacing:.12em}
+#coins{color:#ffdb73}#jet{color:#54edc9}
+#speed{position:absolute;bottom:3%;left:35%;width:30%;background:#0b253bdc;border-radius:1cqw;padding:.6cqw 1cqw;color:#eafaff;text-align:center;font-size:1.25cqw;font-weight:800}
+#speed .track{margin-top:.4em}
+#touch{position:absolute;left:3%;right:3%;bottom:3%;display:flex;justify-content:space-between;pointer-events:none}
+#touch div{display:flex;gap:.5em}#touch button{font-size:clamp(12px,2.1cqw,28px);background:#10263cbd;min-width:5.7cqw;padding:.5em;user-select:none;touch-action:none}
+#rotate{display:none;position:absolute;bottom:3%;left:0;right:0;text-align:center;color:#a8c9d8;font-size:14px;pointer-events:none}
+@media (orientation:portrait){#rotate{display:block}}
+</style>
+</head>
+<body>
+<main id="stage">
+<canvas id="scene" width="1280" height="720" aria-label="Gra Rail Rush"></canvas>
+<div id="overlay">
+<div id="top"><span id="brand">MOVE<span style="color:#49e2b9">.</span></span><span id="status">MOVE • v0.1.0</span><div><button id="pause" hidden aria-label="Pauza">Ⅱ</button> <button id="full" aria-label="Pełny ekran">⛶</button></div></div>
+<div id="hud" hidden>
+<div class="stat"><small>Punkty</small><b id="score">0</b></div>
+<div class="stat"><small>Dystans</small><b id="distance">0 m</b></div>
+<div class="stat"><small>Monety</small><b id="coins">0</b></div>
+<div class="stat"><small>Życia</small><b id="hearts">♥♥♥</b></div>
+<div class="stat"><small>Ręce w górę</small><b id="jet">JET ×0</b></div>
+<div id="speed">TEMPO BIEGU<div class="track"><i id="pace"></i></div></div>
+</div>
+<section id="panel" data-mode="menu">
+<div class="eyebrow">MOVE / Motion games</div>
+<h1 id="title">RAIL RUSH</h1>
+<p id="msg">Biegnij, skacz, omijaj pociągi.</p>
+<div id="buttons"><button id="primary">Uruchom kamerę</button><button id="demo">Tryb testowy</button><button id="recal" hidden>Kalibruj</button><button id="back" hidden>Menu</button></div>
+</section>
+<aside id="preview" hidden><video id="camera" autoplay muted playsinline></video><p id="guide">Pokaż całą sylwetkę</p><div class="track"><i id="calbar"></i></div></aside>
+<div id="touch" hidden><div><button data-key="ArrowLeft">←</button><button data-key="ArrowRight">→</button></div><div><button data-key="ArrowDown">↓</button><button data-key="ArrowUp">↑</button><button data-key="j">JET</button></div></div>
+</div>
+<div id="rotate">Obróć telefon poziomo i włącz udostępnianie ekranu na TV.</div>
+</main>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>
