@@ -19,6 +19,6 @@ export function createAudio(){
   else if(type==='end'){[440,330,220].forEach((f,i)=>tone(f,f*.85,.35,i*.17,.19,'triangle'));}
   else if(type==='start'){[330,440,660].forEach((f,i)=>tone(f,f,.19,i*.11,.17,'triangle'));}
  }
- function tick(g,now){if(g.speed<1||g.jet>0||g.y>.1)return;const interval=420-Math.min(210,g.speed*9);if(now-lastStep>=interval){lastStep=now;tone(85,42,.075,0,.065,'triangle');}}
+ function tick(g,now){if(g.speed<1||g.jet>0||!g.grounded)return;const interval=420-Math.min(210,g.speed*9);if(now-lastStep>=interval){lastStep=now;tone(85,42,.075,0,.065,'triangle');}}
  return {unlock,setEnabled,play,tick};
 }
