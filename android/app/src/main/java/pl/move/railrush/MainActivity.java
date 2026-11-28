@@ -39,6 +39,8 @@ public final class MainActivity extends Activity {
         }catch(Exception e){stopLan();return "";}}}
         @android.webkit.JavascriptInterface public void stop(){stopLan();}
         @android.webkit.JavascriptInterface public boolean connected(){synchronized(MainActivity.this){return lan!=null&&lan.connected();}}
+        @android.webkit.JavascriptInterface public String pendingCode(){synchronized(MainActivity.this){return lan==null?"":lan.pendingCode();}}
+        @android.webkit.JavascriptInterface public boolean approve(String code){synchronized(MainActivity.this){return lan!=null&&lan.approve(code);}}
         @android.webkit.JavascriptInterface public long presentationAge(){synchronized(MainActivity.this){return lan==null?-1:lan.presentationAge();}}
         @android.webkit.JavascriptInterface public void publish(String json){synchronized(MainActivity.this){if(lan!=null)lan.publish(json);}}
     }

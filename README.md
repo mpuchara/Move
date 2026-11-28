@@ -1,14 +1,14 @@
 # MOVE — Rail Rush
 
-**v1.0.0-rc.9 | TV hands-free release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v1.0.0-rc.10 | TV hands-free release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
-## Android APK (v1.0.0-rc.9 development build)
+## Android APK (v1.0.0-rc.10 development build)
 
 CI uses Ubuntu 24.04 with the runner's installed Android command-line tools. It installs SDK 35 and build-tools 35.0.0 directly; the deprecated SDK `tools` package is not requested.
 
-[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.9-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
+[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.10-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
 
 The app uses an Android Activity and isolated WebView (INTERNET permission for the opt-in LAN receiver), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
 
@@ -20,6 +20,10 @@ gradle -p android :app:assembleDebug
 ```
 
 See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistribution terms and set up a stable private signing key before production distribution.
+
+## RC10 short TV pairing
+
+The app shows only the local IPv4 address and port (normally 8080, with a fallback free port). Enter it in the TV browser, e.g. http://192.168.1.23:8080. The TV displays a four-digit comparison code; verify the identical code on the phone and tap confirmation. No code entry on the TV. The browser automatically opens a strong random session URL after approval. Pending requests expire after 90 seconds; approving a new TV invalidates the previous session. HTTP remains unencrypted on a trusted LAN. Do not approve unknown requests.
 
 ## RC9 receiver and stability audit
 
@@ -43,7 +47,7 @@ See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistributio
 
 ## RC6 MOVE Sync (experimental, Android APK)
 
-Enable TV settings → Uruchom odbiornik. Open the full local HTTP address on the TV browser on the same Wi-Fi/Ethernet LAN. Start a game on the phone after connection. No account or internet service is used; Android INTERNET permission is now required for the local server. The game WebView remains restricted to its packaged origin. Receiver is read-only, scoped to a random session URL, serves only allow-listed assets and game snapshots, and stops when the app is backgrounded or the user disables it. Use a trusted LAN: HTTP is not encrypted, and anyone with the URL can view the game state. No profile names, histories, camera images or landmarks are included. Audio remains on phone. Browser-only edition retains Smart View.
+Enable TV settings → Uruchom odbiornik. Open the short local HTTP address on the TV browser on the same Wi-Fi/Ethernet LAN. Compare the four-digit codes and approve on the phone. Start a game after connection. No account or internet service is used; Android INTERNET permission is now required for the local server. The game WebView remains restricted to its packaged origin. Receiver is read-only, scoped to a random session URL, serves only allow-listed assets and game snapshots, and stops when the app is backgrounded or the user disables it. Use a trusted LAN: HTTP is not encrypted, and anyone with the URL can view the game state. No profile names, histories, camera images or landmarks are included. Audio remains on phone. Browser-only edition retains Smart View.
 
 Phone runs the authoritative simulation. Receiver polls at a target 20 Hz, renders using shared renderer and interpolates between snapshots using server-clock offset estimated from request RTT. No extrapolation; stale screen after 700 ms and phone pauses after receiver disconnects (if connected when run began). Initial LAN mode uses a provisional 70 ms presentation allowance plus local input margin; reported RTT and interpolation buffer are NOT measured motion-to-photon latency. No rollback or display-clock feedback yet. Older TV browsers and client-isolated Wi-Fi may not work. Physical latency and compatibility need testing.
 
