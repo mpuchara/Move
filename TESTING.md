@@ -1,0 +1,34 @@
+# MOVE 1.0.0-rc.1 — hardware acceptance checklist
+
+This is a release candidate. Logic tests and mock integration do not establish device compatibility.
+
+## Installation
+- [ ] Android Actions workflow succeeds at the commit under test.
+- [ ] Download the artifact MOVE-1.0.0-rc.1-test, unpack ZIP, compare SHA-256, install APK.
+- [ ] Open app; confirm version, landscape, four profiles and three games.
+- [ ] Enable Wi-Fi / Smart View and mirror full phone screen to TV.
+- [ ] Grant camera permission; verify denied permission yields an actionable error and retry.
+- [ ] With internet disabled (Wi-Fi enabled only for local mirroring if required), start camera and all three games. Confirm local model loads.
+
+## Motion / TV
+Place the phone securely under the TV with camera facing player. Clear the surrounding space; use gentle movements, no contact with objects. Keep head, hands and feet visible.
+- [ ] Standing calibration, front and rear camera, child/adult framing.
+- [ ] Lower both hands, raise both for 0.9 s to start.
+- [ ] Rail Rush: run, stop, left/right, jump, crouch, collect coins, ramp, rooftop, jetpack.
+- [ ] Boxing: left/right targets; verify no repeated hit for held extension.
+- [ ] Goalkeeper: six zones and timing.
+- [ ] Cross wrists over chest for 1.4 s; release; both hands resume.
+- [ ] Pause then one hand ends; result then one hand opens game picker. One hand cycles; both select. Lower hands between commands.
+- [ ] Confirm camera remains available between games; verify deliberate commands and no accidental ones during ordinary play.
+- [ ] Step out of frame, return; check tracking-loss pause and recovery.
+- [ ] Background app, return; confirm pause and recovery.
+- [ ] Verify game records per profile and difficulty; demo does not save.
+
+## Performance / feedback
+- [ ] Record phone model, Android and WebView version, TV/mirroring method.
+- [ ] Record AI FPS, inference ms, render FPS, render ms and quality mode after 1, 5 and 10 minutes.
+- [ ] Check heat, battery change, gesture accuracy and TV delay; measure end-to-end delay separately (local FPS is not TV latency).
+- [ ] Note failures with game, gesture, camera, environment, version and reproduction steps. No personal camera recordings are required.
+
+## Release gate
+A successful signed test APK build, successful offline camera startup, verified TV mirroring and satisfactory on-device gesture tests are required before calling this stable 1.0. Production distribution also requires checking standalone model terms and stable signing. The current artifact uses debug signing.
