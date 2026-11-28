@@ -3,6 +3,9 @@ export const DIFFICULTIES={easy:{label:'Łatwy',hp:4,speed:.78,spacing:1.28,doub
 export const POWERUPS={magnet:{label:'Magnes',seconds:10},armor:{label:'Tarcza',seconds:15},boost:{label:'Punkty ×2',seconds:12}};
 export const MISSIONS=[{id:'distance',label:'Przebiegnij 200 m',field:'distance',target:200,reward:150},{id:'coins',label:'Zbierz 30 monet',field:'coins',target:30,reward:200},{id:'jumps',label:'Wykonaj 10 skoków',field:'jumps',target:10,reward:150},{id:'dodges',label:'Omiń 12 przeszkód',field:'dodges',target:12,reward:250},{id:'jet',label:'Uruchom jetpack 2 razy',field:'jets',target:2,reward:200}];
 export const ROOF_HEIGHT=3.34;
+// Compatibility-mode tolerances are bounded in both time and world distance.
+export const MAX_LATE_TRAVEL=2.5, PICKUP_EXIT=-3.0;
+export function isActiveMotion(pose, g){return !!(pose?.visible&&pose.full&&(pose.pace>.15||g.duck||(!g.grounded&&!g.jet&&g.vy>0)));}
 // TV mirroring latency is measured externally, not inferred from FPS.
 export function reactionAllowance(tvMs=0,inferMs=0,poseFps=0){const tv=Number.isFinite(tvMs)?Math.max(0,Math.min(600,tvMs)):0;if(!tv)return 0;const ai=Number.isFinite(inferMs)?Math.max(0,inferMs):0,frame=Number.isFinite(poseFps)&&poseFps>0?500/poseFps:25;return Math.min(750,Math.round(tv+Math.max(50,Math.min(150,ai+frame+25))));}
 export function tunnelAt(distance){const phase=((distance%780)+780)%780;return phase>=575&&phase<690;}
@@ -46,7 +49,7 @@ export function createGame(random=Math.random,difficulty='normal',allowanceMs=0)
  }
  function step(dt,input={}){
   if(g.ended)return;
-  dt=Math.min(.05,Math.max(0,dt));
+  if(!Number.isFinite(dt)||dt<=0)return;dt=Math.min(.05,dt);
   g.duck=!!input.duck&&!g.jet&&g.grounded;
   g.pace+=(Math.max(0,Math.min(1,input.pace||0))-g.pace)*Math.min(1,dt*4);
   const runSpeed=g.pace*(10+Math.min(12,g.distance/150))*config.speed;
@@ -71,30 +74,30 @@ export function createGame(random=Math.random,difficulty='normal',allowanceMs=0)
     // Once a pickup reaches its normal exit, retain it for the calibrated time.
     if(grace&&z<=-1.6&&o.pickupGrace===undefined)o.pickupGrace=grace;
     else if(o.pickupGrace!==undefined)o.pickupGrace=Math.max(0,o.pickupGrace-dt);
-    if(aligned&&z<range&&(z> -1.6||o.pickupGrace>0)&&(Math.abs(g.y+.75-(o.height??.75))<1.6||g.jet>0||attracts)){o.hit=true;if(o.type==='coin'){g.coins++;g.combo++;g.maxCombo=Math.max(g.maxCombo,g.combo);const points=10*Math.min(3,1+Math.floor(g.combo/5))*(g.boost>0?2:1);g.score+=points;emit('coin',{lane:o.lane,points});}else if(o.type==='pack'){g.charge=Math.min(3,g.charge+1);g.notice='Jetpack gotowy • ręce w górę';g.noticeTime=2.5;emit('pack',{lane:o.lane});}else{g[o.type]=POWERUPS[o.type].seconds;g.notice=POWERUPS[o.type].label+'!';g.noticeTime=2;emit('power',{power:o.type});}}
+    if(aligned&&z<range&&(z> -1.6||(o.pickupGrace>0&&z>PICKUP_EXIT))&&(Math.abs(g.y+.75-(o.height??.75))<1.6||g.jet>0||attracts)){o.hit=true;if(o.type==='coin'){g.coins++;g.combo++;g.maxCombo=Math.max(g.maxCombo,g.combo);const points=10*Math.min(3,1+Math.floor(g.combo/5))*(g.boost>0?2:1);g.score+=points;emit('coin',{lane:o.lane,points});}else if(o.type==='pack'){g.charge=Math.min(3,g.charge+1);g.notice='Jetpack gotowy • ręce w górę';g.noticeTime=2.5;emit('pack',{lane:o.lane});}else{g[o.type]=POWERUPS[o.type].seconds;g.notice=POWERUPS[o.type].label+'!';g.noticeTime=2;emit('power',{power:o.type});}}
    }else{
     const overlap=z<.8&&z+o.length>-.5;
     const rampApproach=o.type==='train'&&o.roof&&z>0&&g.grounded&&g.ground>ROOF_HEIGHT-.45;
     const clears=g.jet>0||(o.type==='hurdle'&&g.y>.65)||(o.type==='gate'&&g.duck)||((o.type==='train'||o.type==='movingTrain')&&(g.y>=ROOF_HEIGHT-.08||rampApproach));
-    if(!aligned||clears||g.shield){delete o.pending;continue;}
+    if(!aligned||clears||g.shield){delete o.pending;delete o.contactZ;continue;}
     if(!overlap&&o.pending===undefined)continue;
-    if(grace&&o.pending===undefined){o.pending=grace;continue;}
-    if(o.pending!==undefined){o.pending-=dt;if(o.pending>1e-8)continue;delete o.pending;}
+    if(grace&&o.pending===undefined){o.pending=grace;o.contactZ=z;continue;}
+    if(o.pending!==undefined){o.pending-=dt;if(o.pending>1e-8&&o.contactZ-z<MAX_LATE_TRAVEL)continue;delete o.pending;delete o.contactZ;}
     if(g.armor>0){g.armor=0;g.shield=1.5;o.hit=true;g.notice='Tarcza ochroniła Cię!';g.noticeTime=1.4;emit('block');}
     else {g.hp--;g.combo=0;emit('hit');g.shield=1.5;g.notice='Uważaj!';g.noticeTime=1.1;o.hit=true;g.ended=g.hp<=0;if(g.ended)emit('end');}
    }
   }
   for(const o of g.objects)if(!['coin','pack','magnet','armor','boost','ramp'].includes(o.type)&&!o.hit&&!o.passed&&o.pending===undefined&&o.z+o.length<g.distance-.5){o.passed=true;g.dodges++;}
   for(const mission of MISSIONS)if(!g.missionDone.includes(mission.id)&&g[mission.field]>=mission.target){g.missionDone.push(mission.id);g.missionReward+=mission.reward;g.score+=mission.reward;emit('mission',{id:mission.id,points:mission.reward});}
-  for(const o of g.objects)if(o.type==='coin'&&!o.hit&&!o.missed&&o.z<g.distance-1.6&&!(o.pickupGrace>0)){o.missed=true;g.combo=0;}
-  g.objects=g.objects.filter(o=>(o.z+o.length>g.distance-5||o.pending!==undefined||o.pickupGrace>0)&&!(['coin','pack','magnet','armor','boost'].includes(o.type)&&o.hit));
+  for(const o of g.objects)if(o.type==='coin'&&!o.hit&&!o.missed&&o.z<g.distance-1.6&&!(o.pickupGrace>0&&o.z-g.distance>PICKUP_EXIT)){o.missed=true;g.combo=0;}
+  g.objects=g.objects.filter(o=>(o.z+o.length>g.distance-5||o.pending!==undefined||(o.pickupGrace>0&&o.z-g.distance>PICKUP_EXIT))&&!(['coin','pack','magnet','armor','boost'].includes(o.type)&&o.hit));
  }
  return {g,step,action,drainEvents};
 }
 
 export function createMotion(){
  const defaults={lane:.65,jump:.20,duck:.32,run:.17};
- let thresholds={...defaults},base=null,samples=[],start=0,prev=null,lane=0,lastJump=-1e9,duckStart=null,handsStart=null,handsLatched=false,lastStep=-1e9,lastLeg=0,pace=0,lastSeen=null,jumpArmed=true,duck=false,legAt=-1e9;
+ let thresholds={...defaults},base=null,samples=[],start=0,prev=null,lane=0,lastJump=-1e9,duckStart=null,handsStart=null,handsLatched=false,lastStep=-1e9,lastLeg=0,pace=0,lastSeen=null,jumpArmed=true,duck=false,legAt=-1e9,partialSince=null;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const percentile=(xs,p)=>{const a=xs.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?a[Math.floor((a.length-1)*p)]:0;};
  function tune(kind,values){
@@ -104,12 +107,14 @@ export function createMotion(){
   if(!cfg)return false;
   thresholds[kind]=clamp(v*cfg[0],cfg[1],cfg[2]);return true;
  }
- function reset(){base=null;samples=[];start=0;prev=null;lane=0;lastJump=-1e9;duckStart=null;handsStart=null;handsLatched=false;lastStep=-1e9;lastLeg=0;pace=0;lastSeen=null;jumpArmed=true;duck=false;legAt=-1e9;thresholds={...defaults};}
+ function reset(){base=null;samples=[];start=0;prev=null;lane=0;lastJump=-1e9;duckStart=null;handsStart=null;handsLatched=false;lastStep=-1e9;lastLeg=0;pace=0;lastSeen=null;jumpArmed=true;duck=false;legAt=-1e9;partialSince=null;thresholds={...defaults};}
  function update(p,t,aspect=16/9,mirror=true){
   const visible=i=>p?.[i]&&(p[i].visibility??1)>.55&&p[i].x>.015&&p[i].x<.985&&p[i].y>.015&&p[i].y<.985;
   const upper=[0,11,12,23,24].every(visible), legs=[25,26,27,28].every(visible),full=upper&&legs;
-  if(!upper||(!base&&!full)||(!legs&&!duck)){
-   if(!base){samples=[];start=0;}prev=null;duckStart=null;handsStart=null;pace=0;lastLeg=0;
+  if(full)partialSince=null;else if(partialSince===null)partialSince=t;
+  const partialExpired=partialSince!==null&&t-partialSince>250;
+  if(!upper||(!base&&!full)||(!legs&&(!duck||partialExpired))){
+   if(!base){samples=[];start=0;}prev=null;duckStart=null;handsStart=null;handsLatched=true;duck=false;pace=0;lastLeg=0;jumpArmed=false;
    return {ready:!!base,visible:false,full:false,progress:0,pace:0,duck:false,events:[],lane};
   }
   const x=i=>(mirror?1-p[i].x:p[i].x)*aspect,y=i=>p[i].y,avg=(a,b)=>(a+b)/2;
@@ -130,7 +135,7 @@ export function createMotion(){
   if(rise<.09&&footRise<.08&&valid)jumpArmed=true;
   const diff=legs?(y(25)-y(26))/s:0,ankle=legs?(y(27)-y(28))/s:0;
   const leg=Math.abs(diff)>thresholds.run&&Math.abs(ankle)>.11&&Math.sign(diff)===Math.sign(ankle)?Math.sign(diff):0;
-  if(valid){
+  if(valid&&full){
    let target=lane;
    if(lateral< -thresholds.lane)target=-1;else if(lateral>thresholds.lane)target=1;else if(Math.abs(lateral)<thresholds.lane*.50)target=0;
    if(target!==lane){events.push(target>lane?'right':'left');lane=target;}
@@ -144,9 +149,10 @@ export function createMotion(){
    else pace=Math.max(pace,.25);
    lastStep=t;lastLeg=leg;legAt=t;
   }
+  if(!full)pace=0;
   if(t-lastStep>600)pace=Math.max(0,pace-(valid?dt:0)*2.0);
   const hands=visible(15)&&visible(16)&&y(15)<y(0)-.025&&y(16)<y(0)-.025;
-  if(hands&&valid){if(handsStart===null)handsStart=t;if(!handsLatched&&t-handsStart>=450){events.push('hands');handsLatched=true;}}
+  if(hands&&valid&&full){if(handsStart===null)handsStart=t;if(!handsLatched&&t-handsStart>=450){events.push('hands');handsLatched=true;}}
   else if(!hands){handsStart=null;handsLatched=false;}
   prev={t,rise};lastSeen=t;
   return {ready:true,visible:true,full,progress:1,pace,duck,events,lane,metrics:{lane:lateral,jump:Math.max(0,rise),duck:Math.max(0,drop),run:Math.abs(diff),footRise,vy,cadence: t-lastStep<900?pace:0},thresholds:{...thresholds}};
