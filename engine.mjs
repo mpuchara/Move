@@ -46,41 +46,63 @@ export function createGame(random=Math.random){
 }
 
 export function createMotion(){
- let base=null, samples=[], start=0, prev=null, lane=0, lastJump=-1e9, duckStart=0, handsStart=0,handsLatched=false, lastStep=-1e9, lastLeg=0, pace=0, lastSeen=0;
- function reset(){base=null;samples=[];start=0;prev=null;lane=0;lastJump=-1e9;duckStart=0;handsStart=0;handsLatched=false;lastStep=-1e9;lastLeg=0;pace=0;lastSeen=0;}
+ const defaults={lane:.65,jump:.20,duck:.32,run:.17};
+ let thresholds={...defaults},base=null,samples=[],start=0,prev=null,lane=0,lastJump=-1e9,duckStart=null,handsStart=null,handsLatched=false,lastStep=-1e9,lastLeg=0,pace=0,lastSeen=null,jumpArmed=true,duck=false,legAt=-1e9;
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const percentile=(xs,p)=>{const a=xs.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?a[Math.floor((a.length-1)*p)]:0;};
+ function tune(kind,values){
+  const v=percentile(values.map(x=>Math.abs(x)),.85);
+  if(values.length<5||v<.05)return false;
+  const cfg={lane:[.55,.3,1.1],jump:[.48,.13,.36],duck:[.52,.20,.75],run:[.48,.10,.32]}[kind];
+  if(!cfg)return false;
+  thresholds[kind]=clamp(v*cfg[0],cfg[1],cfg[2]);return true;
+ }
+ function reset(){base=null;samples=[];start=0;prev=null;lane=0;lastJump=-1e9;duckStart=null;handsStart=null;handsLatched=false;lastStep=-1e9;lastLeg=0;pace=0;lastSeen=null;jumpArmed=true;duck=false;legAt=-1e9;thresholds={...defaults};}
  function update(p,t,aspect=16/9,mirror=true){
-  const visible=(i)=>p?.[i]&&(p[i].visibility??1)>.55&&p[i].x>.015&&p[i].x<.985&&p[i].y>.015&&p[i].y<.985;
-  const full=[0,11,12,23,24,25,26,27,28].every(visible);
-  if(!full){if(!base){samples=[];start=0;}prev=null;duckStart=0;handsStart=0;pace=0;lastLeg=0;return {ready:!!base,visible:false,progress:0,pace:0,duck:false,events:[]};}
-  const x=i=>(mirror?1-p[i].x:p[i].x)*aspect, y=i=>p[i].y, avg=(a,b)=>(a+b)/2;
-  const sh=Math.max(.07,Math.hypot(x(11)-x(12),y(11)-y(12))), hip=avg(y(23),y(24)), shoulder=avg(y(11),y(12)), center=avg(x(23),x(24)), feet=avg(y(27),y(28));
+  const visible=i=>p?.[i]&&(p[i].visibility??1)>.55&&p[i].x>.015&&p[i].x<.985&&p[i].y>.015&&p[i].y<.985;
+  const upper=[0,11,12,23,24].every(visible), legs=[25,26,27,28].every(visible),full=upper&&legs;
+  if(!upper||(!base&&!full)||(!legs&&!duck)){
+   if(!base){samples=[];start=0;}prev=null;duckStart=null;handsStart=null;pace=0;lastLeg=0;
+   return {ready:!!base,visible:false,full:false,progress:0,pace:0,duck:false,events:[],lane};
+  }
+  const x=i=>(mirror?1-p[i].x:p[i].x)*aspect,y=i=>p[i].y,avg=(a,b)=>(a+b)/2;
+  const sh=Math.max(.07,Math.hypot(x(11)-x(12),y(11)-y(12))),hip=avg(y(23),y(24)),shoulder=avg(y(11),y(12)),center=avg(x(23),x(24)),feet=legs?avg(y(27),y(28)):base.feet;
   if(!base){
    if(!samples.length)start=t;
-   const prevSample=samples[samples.length-1];
-   if(prevSample&&(Math.abs(hip-prevSample.hip)>sh*.13||Math.abs(center-prevSample.center)>sh*.16)){samples=[];start=t;}
+   const anchor=samples[0];
+   if(anchor&&(Math.abs(hip-anchor.hip)>sh*.17||Math.abs(center-anchor.center)>sh*.20||Math.abs(sh-anchor.sh)>anchor.sh*.15)){samples=[];start=t;}
    samples.push({hip,shoulder,center,sh,feet});
    if(t-start>=1500&&samples.length>=12){base={};for(const k of Object.keys(samples[0]))base[k]=samples.reduce((s,v)=>s+v[k],0)/samples.length;lastSeen=t;}
-   return {ready:!!base,visible:true,progress:Math.min(1,(t-start)/1500),pace:0,duck:false,events:[]};
+   return {ready:!!base,visible:true,full,progress:Math.min(1,(t-start)/1500),pace:0,duck:false,events:[],lane};
   }
-  const events=[],s=base.sh, rise=(base.hip-hip)/s, footRise=(base.feet-feet)/s, drop=Math.max((hip-base.hip)/s,(shoulder-base.shoulder)/s), off=(center-base.center)/s;
-  const dt=prev?(t-prev.t)/1000:0, valid=dt>.008&&dt<.25&&t-lastSeen<300;
+  const events=[],s=base.sh,rise=(base.hip-hip)/s,footRise=(base.feet-feet)/s,drop=Math.max((hip-base.hip)/s,(shoulder-base.shoulder)/s),off=(center-base.center)/s,lean=(avg(x(11),x(12))-center)/s;
+  const lateral=off+clamp(lean,-.65,.65)*.75;
+  const dt=prev?(t-prev.t)/1000:0,valid=dt>.008&&dt<.25&&lastSeen!==null&&t-lastSeen<300;
   const vy=valid?(rise-prev.rise)/dt:0;
+  if(!valid){jumpArmed=false;handsStart=null;duckStart=null;}
+  if(rise<.09&&footRise<.08&&valid)jumpArmed=true;
+  const diff=legs?(y(25)-y(26))/s:0,ankle=legs?(y(27)-y(28))/s:0;
+  const leg=Math.abs(diff)>thresholds.run&&Math.abs(ankle)>.11&&Math.sign(diff)===Math.sign(ankle)?Math.sign(diff):0;
   if(valid){
    let target=lane;
-   if(off<-.65)target=-1;else if(off>.65)target=1;else if(Math.abs(off)<.32)target=0;
-   if(target!==lane){events.push(target>lane?'right':'left');lane+=Math.sign(target-lane);}
-   if(t-lastJump>680&&rise>.20&&vy>.50&&footRise>.12){events.push('jump');lastJump=t;duckStart=0;}
+   if(lateral< -thresholds.lane)target=-1;else if(lateral>thresholds.lane)target=1;else if(Math.abs(lateral)<thresholds.lane*.50)target=0;
+   if(target!==lane){events.push(target>lane?'right':'left');lane=target;}
+   if(jumpArmed&&legs&&t-lastJump>560&&rise>thresholds.jump&&vy>.50&&footRise>.10&&Math.abs(ankle)<.32){events.push('jump');lastJump=t;jumpArmed=false;duckStart=null;duck=false;}
   }
-  if(drop>.32&&vy<.8){if(!duckStart)duckStart=t;}else duckStart=0;
-  const duck=!!duckStart&&t-duckStart>120;
-  const diff=(y(25)-y(26))/s, ankle=(y(27)-y(28))/s;
-  const leg=Math.abs(diff)>.17&&Math.abs(ankle)>.13&&Math.sign(diff)===Math.sign(ankle)?Math.sign(diff):0;
-  if(valid&&!duck&&leg&&leg!==lastLeg&&t-lastStep>140){if(lastLeg&&t-lastStep<950)pace=Math.min(1,pace+.48);lastStep=t;lastLeg=leg;}
-  if(t-lastStep>680)pace=Math.max(0,pace-(valid?dt:0)*2.1);
+  if(drop>thresholds.duck&&vy<.8&&t-lastJump>350){if(duckStart===null)duckStart=t;}
+  else if(drop<thresholds.duck*.65||vy>.8){duckStart=null;duck=false;}
+  if(duckStart!==null&&t-duckStart>=120)duck=true;
+  if(valid&&!duck&&leg&&leg!==lastLeg&&t-lastStep>110){
+   if(lastLeg&&t-lastStep<1050){const cadence=clamp(350/(t-lastStep),.28,1);pace=Math.max(pace,pace*.30+cadence*.70);}
+   else pace=Math.max(pace,.25);
+   lastStep=t;lastLeg=leg;legAt=t;
+  }
+  if(t-lastStep>600)pace=Math.max(0,pace-(valid?dt:0)*2.0);
   const hands=visible(15)&&visible(16)&&y(15)<y(0)-.025&&y(16)<y(0)-.025;
-  if(hands){if(!handsStart)handsStart=t;if(!handsLatched&&t-handsStart>=450){events.push('hands');handsLatched=true;}}else{handsStart=0;handsLatched=false;}
+  if(hands&&valid){if(handsStart===null)handsStart=t;if(!handsLatched&&t-handsStart>=450){events.push('hands');handsLatched=true;}}
+  else if(!hands){handsStart=null;handsLatched=false;}
   prev={t,rise};lastSeen=t;
-  return {ready:true,visible:true,progress:1,pace,duck,events,lane};
+  return {ready:true,visible:true,full,progress:1,pace,duck,events,lane,metrics:{lane:lateral,jump:Math.max(0,rise),duck:Math.max(0,drop),run:Math.abs(diff),footRise,vy,cadence: t-lastStep<900?pace:0},thresholds:{...thresholds}};
  }
- return {update,reset};
+ return {update,reset,tune,getThresholds:()=>({...thresholds})};
 }
