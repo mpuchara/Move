@@ -13,6 +13,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check engine.mjs
-      - run: node --check app.mjs
+      - run: for f in *.mjs tests/*.mjs; do node --check "$f"; done
       - run: node test.mjs
