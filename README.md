@@ -1,6 +1,6 @@
 # MOVE — Rail Rush
 
-**v0.4.0 | Missions, power-ups and rewards** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v0.5.0 | Family profiles and activity history** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
@@ -9,12 +9,21 @@ An original three-lane railway runner controlled with your body. The phone runs 
 1. Connect the phone and TV to the same network and enable screen mirroring (Samsung Smart View or a compatible mirroring receiver). Use screen mirroring, not video casting or DeX.
 2. Open the HTTPS game URL in Chrome and rotate the phone to landscape.
 3. Put the phone on a stable stand below the TV, front camera facing the player. Keep your entire body, including head, hands and feet, in frame. Clear the space around you.
-4. Choose **Uruchom kamerę** and grant camera access. The first launch downloads MediaPipe WASM and its pose model.
+4. Select one of four player profiles, then choose **Uruchom kamerę** and grant camera access. The first launch downloads MediaPipe WASM and its pose model.
 5. Stand still in the middle for calibration. Optionally select **Kalibracja ruchów** for four guided exercises (side movement, jump, crouch, run), five seconds each. Move back to the middle and raise both hands above your head to start. Lower hands before raising them again.
 6. Run in place to move; pace slows when you stop. Shift your body left/right into the corresponding lane, jump over low hurdles, crouch under gates, avoid trains and collect coins. Pick up a turquoise jetpack and raise both hands to activate seven seconds of flight.
 7. For troubleshooting without camera, choose **Tryb testowy**: touch arrows or keyboard left/right/up/down, J for jetpack and P/Escape for pause. Test mode moves automatically.
 
 Three lives, brief invulnerability after a hit, increasing speed, distance, coins, score and a local best score. Loss of full-body tracking pauses the run. The game attempts fullscreen, orientation lock and screen wake lock where supported.
+
+## New in v0.5.0
+
+- Four player slots, selected before entering the game menu. Each has a separate name, avatar, outfit, difficulty setting, lifetime achievements, trail choice and difficulty-specific records.
+- Eight selectable avatar icons and four freely selectable outfit palettes. The outfit changes the actual runner's clothing and cap.
+- Previous v0.4 progression and difficulty are migrated once into player 1. Earlier v0.3 global scores remain unmigrated. Other slots start empty.
+- Each completed camera-mode run stores date, distance, coins, score, jumps, difficulty and estimated movement time. Lifetime movement time and jumps accumulate; the 30 most recent runs are retained (eight shown in the profile screen). Movement time is estimated from recognized pace, crouch or jump, excluding pause and jetpack-only flight. It is not a medical or fitness-grade measurement.
+- Use Pause → **Zakończ bieg** to finish and save a camera-mode run without losing all lives. Returning directly to the menu abandons the current run. Demo runs never contribute to history or achievements.
+- All profile data stays in browser localStorage on the phone. Clearing site data deletes it; no account or cross-device synchronization. Calibration is still session-specific.
 
 ## New in v0.4.0
 
@@ -50,6 +59,7 @@ GitHub Pages: Settings → Pages → Build and deployment → **Deploy from a br
 - `index.html`: landscape-first UI.
 - `audio.mjs`: original Web Audio synthesis, no assets.
 - `progress.mjs`: local lifetime progression and selectable trail rewards.
+- `profiles.mjs`: four local player slots, profile customization, migration and bounded run history.
 - `test.mjs`: deterministic simulation and synthetic landmark smoke tests. Run `node test.mjs`.
 
 Camera frames are processed on the phone and are not uploaded by the app. Screen mirroring is handled by the phone/TV; the calibration preview is visible on the mirrored screen. Internet access is currently needed to load third-party MediaPipe assets; this release does not provide a fully offline installer. No analytics, account or game server is implemented.
@@ -65,6 +75,6 @@ The implementation and graphics are original; no source files or assets were cop
 
 ## Known limitations and next steps
 
-The camera, real-world gestures, mobile performance and actual TV mirroring latency have not yet been validated on hardware. Synthetic tests do not establish gesture accuracy with real players. Full-body framing is required during play. This prototype is a web game, not a native APK. Next priorities: physical device tuning (especially running vs. jumping and crouching), real-camera tuning of diagnostics and personalized calibration, offline model packaging, multiple player profiles, offline installation and additional games.
+The camera, real-world gestures, mobile performance and actual TV mirroring latency have not yet been validated on hardware. Synthetic tests do not establish gesture accuracy with real players. Full-body framing is required during play. This prototype is a web game, not a native APK. Next priorities: physical device tuning (especially running vs. jumping and crouching), real-camera tuning of diagnostics and personalized calibration, offline model packaging, native Android installation, offline model packaging and additional games.
 
 License: MIT.
