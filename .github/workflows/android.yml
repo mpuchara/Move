@@ -44,21 +44,21 @@ jobs:
       - name: Verify APK contents and signature
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/MOVE-0.7.0-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/MOVE-0.7.0-test.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/MOVE-0.8.0-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/MOVE-0.8.0-test.apk
           python3 - <<'PY'
           import zipfile
-          with zipfile.ZipFile('dist/MOVE-0.7.0-test.apk') as apk:
+          with zipfile.ZipFile('dist/MOVE-0.8.0-test.apk') as apk:
               names = set(apk.namelist())
               required = ['assets/index.html','assets/app.mjs','assets/engine.mjs','assets/profiles.mjs','assets/performance.mjs','assets/mediapipe/vision_bundle.mjs','assets/mediapipe/wasm/vision_wasm_internal.wasm','assets/mediapipe/pose_landmarker_lite.task']
               for name in required:
                   assert name in names, name
           print('Offline APK contents verified')
           PY
-          (cd dist && sha256sum MOVE-0.7.0-test.apk > SHA256SUMS.txt)
+          (cd dist && sha256sum MOVE-0.8.0-test.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: MOVE-0.7.0-test
+          name: MOVE-0.8.0-test
           path: dist/
           if-no-files-found: error
           retention-days: 30
