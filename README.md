@@ -6,6 +6,8 @@ An original three-lane railway runner controlled with your body. The phone runs 
 
 ## Android APK (v1.0.0-rc.2 development build)
 
+CI uses Ubuntu 24.04 with the runner's installed Android command-line tools. It installs SDK 35 and build-tools 35.0.0 directly; the deprecated SDK `tools` package is not requested.
+
 [Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.2-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
 
 The app uses an Android Activity and isolated WebView (no INTERNET permission), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
@@ -106,7 +108,7 @@ Three lives, brief invulnerability after a hit, increasing speed, distance, coin
 
 ## Deployment
 
-GitHub Pages: Settings → Pages → Build and deployment → **Deploy from a branch** → **main**, **/(root)** → Save. GitHub provides HTTPS, which is required for camera access. Alternatively serve locally with `python3 -m http.server 8000` and open `http://localhost:8000` on the same computer. Plain HTTP over a LAN IP will not allow camera access on typical browsers.
+GitHub Pages: Settings → Pages → Build and deployment → Source → **GitHub Actions**. The dedicated `Deploy MOVE to GitHub Pages` workflow publishes the web game independently of Android builds on changes to main, or via manual Run workflow. GitHub provides HTTPS, which is required for camera access. If the site returns 404, check the deployment run and Pages source before using the launch link. Alternatively serve locally with `python3 -m http.server 8000` and open `http://localhost:8000` on the same computer. Plain HTTP over a LAN IP will not allow camera access on typical browsers.
 
 ## Architecture
 
