@@ -1,12 +1,12 @@
 # MOVE — Rail Rush
 
-**v0.9.0 | Three-game motion arcade** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v1.0.0-rc.1 | TV hands-free release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
-## Android APK (v0.9.0 development build)
+## Android APK (v1.0.0-rc.1 development build)
 
-[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-0.9.0-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
+[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.1-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
 
 The app uses an Android Activity and isolated WebView (no INTERNET permission), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
 
@@ -18,6 +18,17 @@ gradle -p android :app:assembleDebug
 ```
 
 See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistribution terms and set up a stable private signing key before production distribution.
+
+## New in v1.0.0-rc.1
+
+After choosing a profile and game, enable the camera and stand in the calibration frame. Deliberate gestures allow subsequent play without touching the phone:
+- Ready: both hands above head for 0.9 s to start.
+- During play: cross wrists over the chest for 1.4 s to pause. Rail Rush's original jetpack gesture is unchanged.
+- Paused: both hands above head to resume, one hand to end and save the run.
+- Results: both hands to replay, one hand to open the game picker while keeping the camera active.
+- Game picker with active camera: one hand on the left/right cycles the highlighted game, both select it; calibration then restarts.
+
+Lower both hands between commands. Incomplete tracking and interrupted samples cannot complete a dwell gesture. Ordinary tap controls remain available. The first selection and camera permission still require interaction with the phone. This is a release candidate, not a hardware-validated release. See TESTING.md.
 
 ## New in v0.9.0
 
