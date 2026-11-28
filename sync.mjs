@@ -6,11 +6,11 @@ const kinds=['rail','boxing','goalkeeper'],types=['train','movingTrain','ramp','
 const railKeys=['x','y','ground','pace','speed','distance','score','coins','hp','maxHp','charge','jet','shield','armor','boost','magnet','combo','noticeTime','roofMeters','jumps','dodges','jets'];
 const objectIds=new WeakMap();let objectSequence=0;
 function id(o){if(!objectIds.has(o))objectIds.set(o,++objectSequence);return objectIds.get(o);}
-export function makeSnapshot({seq,run,mode,kind,rail,sport,zones,outfit,particles,flash,detail,highlighted}){
+export function makeSnapshot({seq,run,mode,kind,rail,sport,zones,outfit,particles,flash,detail,highlighted,control,tracking}){
  const g={...copy(rail,railKeys),duck:!!rail?.duck,grounded:!!rail?.grounded,notice:String(rail?.notice||'').slice(0,100),missionDone:(rail?.missionDone||[]).filter(x=>['distance','coins','jumps','dodges','jet'].includes(x)),objects:(rail?.objects||[]).filter(o=>types.includes(o.type)&&!o.hit).slice(0,180).map(o=>({id:id(o),type:o.type,...copy(o,['lane','z','length']),height:Number.isFinite(o.height)?o.height:undefined,roof:!!o.roof}))};
  const sp=sport?{...copy(sport,['score','seconds','hit','miss','combo','noticeTime']),notice:String(sport.notice||'').slice(0,100),target:sport.target?{...copy(sport.target,['zone','age','limit','grace'])}:null}:null;
  const color=(x,f)=>/^#[0-9a-f]{6}$/i.test(x||'')?x:f;
- return {v:1,seq:num(seq),run:num(run),mode:modes.includes(mode)?mode:'menu',kind:kinds.includes(kind)?kind:'rail',rail:g,sport:sp,zones:(zones||[]).filter(z=>Number.isInteger(z)&&z>=0&&z<6),outfit:{dark:color(outfit?.dark,'#0e838e'),light:color(outfit?.light,'#4de2c7'),cap:color(outfit?.cap,'#f45d42')},particles:(particles||[]).slice(-65).map(p=>({...copy(p,['x','y','r','life','max']),label:typeof p.label==='string'?p.label.slice(0,16):undefined,color:color(p.color,'#ffde65')})),flash:num(flash),detail:Math.max(0,Math.min(2,num(detail,1))),highlighted:Math.max(0,Math.min(2,num(highlighted)))};
+ return {v:1,control:control==='camera'?'camera':'demo',tracking:!!tracking,seq:num(seq),run:num(run),mode:modes.includes(mode)?mode:'menu',kind:kinds.includes(kind)?kind:'rail',rail:g,sport:sp,zones:(zones||[]).filter(z=>Number.isInteger(z)&&z>=0&&z<6),outfit:{dark:color(outfit?.dark,'#0e838e'),light:color(outfit?.light,'#4de2c7'),cap:color(outfit?.cap,'#f45d42')},particles:(particles||[]).slice(-65).map(p=>({...copy(p,['x','y','r','life','max']),label:typeof p.label==='string'?p.label.slice(0,16):undefined,color:color(p.color,'#ffde65')})),flash:num(flash),detail:Math.max(0,Math.min(2,num(detail,1))),highlighted:Math.max(0,Math.min(2,num(highlighted)))};
 }
 export function createClockSync(){
  let samples=[];

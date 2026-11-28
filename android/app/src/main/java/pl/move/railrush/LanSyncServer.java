@@ -84,7 +84,7 @@ final class LanSyncServer implements AutoCloseable {
                 reply(out,200,"application/json",("{\"server\":"+now+",\"at\":"+p.at+",\"state\":"+p.state+"}").getBytes(StandardCharsets.UTF_8));return;
             }
             if(path.isEmpty())path="receiver.html";
-            if(!java.util.Arrays.asList("receiver.html","receiver.mjs","renderer.mjs","sync.mjs","engine.mjs").contains(path)){reply(out,404,"text/plain",new byte[0]);return;}
+            if(!java.util.Arrays.asList("receiver.html","receiver.bundle.js","receiver.mjs","renderer.mjs","sync.mjs","engine.mjs").contains(path)){reply(out,404,"text/plain",new byte[0]);return;}
             try(InputStream asset=assets.open(path);ByteArrayOutputStream buf=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=asset.read(b))!=-1){buf.write(b,0,n);if(buf.size()>262144)throw new IOException("Asset limit");}reply(out,200,path.endsWith(".html")?"text/html; charset=utf-8":"application/javascript; charset=utf-8",buf.toByteArray());}
         }catch(IOException ignored){}finally{clients.remove(socket);}
     }
