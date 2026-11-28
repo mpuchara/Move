@@ -3,10 +3,13 @@ export const DIFFICULTIES={easy:{label:'Łatwy',hp:4,speed:.78,spacing:1.28,doub
 export const POWERUPS={magnet:{label:'Magnes',seconds:10},armor:{label:'Tarcza',seconds:15},boost:{label:'Punkty ×2',seconds:12}};
 export const MISSIONS=[{id:'distance',label:'Przebiegnij 200 m',field:'distance',target:200,reward:150},{id:'coins',label:'Zbierz 30 monet',field:'coins',target:30,reward:200},{id:'jumps',label:'Wykonaj 10 skoków',field:'jumps',target:10,reward:150},{id:'dodges',label:'Omiń 12 przeszkód',field:'dodges',target:12,reward:250},{id:'jet',label:'Uruchom jetpack 2 razy',field:'jets',target:2,reward:200}];
 export const ROOF_HEIGHT=3.34;
+// TV mirroring latency is measured externally, not inferred from FPS.
+export function reactionAllowance(tvMs=0,inferMs=0,poseFps=0){const tv=Number.isFinite(tvMs)?Math.max(0,Math.min(600,tvMs)):0;if(!tv)return 0;const ai=Number.isFinite(inferMs)?Math.max(0,inferMs):0,frame=Number.isFinite(poseFps)&&poseFps>0?500/poseFps:25;return Math.min(750,Math.round(tv+Math.max(50,Math.min(150,ai+frame+25))));}
 export function tunnelAt(distance){const phase=((distance%780)+780)%780;return phase>=575&&phase<690;}
-export function createGame(random=Math.random,difficulty='normal'){
+export function createGame(random=Math.random,difficulty='normal',allowanceMs=0){
+ const grace=Number.isFinite(allowanceMs)?Math.max(0,Math.min(.75,allowanceMs/1000)):0;
  const config=Object.hasOwn(DIFFICULTIES,difficulty)?DIFFICULTIES[difficulty]:DIFFICULTIES.normal;
- const g={lane:0,x:0,y:0,vy:0,duck:false,pace:0,speed:0,distance:0,score:0,coins:0,hp:config.hp,maxHp:config.hp,difficulty:Object.hasOwn(DIFFICULTIES,difficulty)?difficulty:'normal',charge:0,jet:0,shield:0,objects:[],next:42,ended:false,notice:'',noticeTime:0,events:[],combo:0,maxCombo:0,magnet:0,armor:0,boost:0,jumps:0,dodges:0,jets:0,missionDone:[],missionReward:0,ground:0,grounded:true,roofMeters:0};
+ const g={lane:0,x:0,y:0,vy:0,duck:false,pace:0,speed:0,distance:0,score:0,coins:0,hp:config.hp,maxHp:config.hp,difficulty:Object.hasOwn(DIFFICULTIES,difficulty)?difficulty:'normal',charge:0,jet:0,shield:0,objects:[],next:42,ended:false,notice:'',noticeTime:0,events:[],combo:0,maxCombo:0,magnet:0,armor:0,boost:0,jumps:0,dodges:0,jets:0,missionDone:[],missionReward:0,ground:0,grounded:true,roofMeters:0,graceMs:grace*1000};
  const emit=(type,extra={})=>{g.events.push({type,...extra});if(g.events.length>64)g.events.shift();};
  function drainEvents(){return g.events.splice(0);}
  function action(a){
@@ -62,21 +65,29 @@ export function createGame(random=Math.random,difficulty='normal'){
    if(o.hit||o.type==='ramp')continue;
    const pickup=o.type==='coin'||o.type==='pack'||Object.hasOwn(POWERUPS,o.type);
    const attracts=o.type==='coin'&&g.magnet>0;
-   if(Math.abs(g.x-o.lane)>(attracts?2.2:g.jet&&pickup?1.15:.41))continue;
+   const aligned=Math.abs(g.x-o.lane)<=(attracts?2.2:g.jet&&pickup?1.15:.41);
    if(pickup){
     const range=attracts?4:1.6;
-    if(z<range&&z> -1.6&&(Math.abs(g.y+.75-(o.height??.75))<1.6||g.jet>0||attracts)){o.hit=true;if(o.type==='coin'){g.coins++;g.combo++;g.maxCombo=Math.max(g.maxCombo,g.combo);const points=10*Math.min(3,1+Math.floor(g.combo/5))*(g.boost>0?2:1);g.score+=points;emit('coin',{lane:o.lane,points});}else if(o.type==='pack'){g.charge=Math.min(3,g.charge+1);g.notice='Jetpack gotowy • ręce w górę';g.noticeTime=2.5;emit('pack',{lane:o.lane});}else{g[o.type]=POWERUPS[o.type].seconds;g.notice=POWERUPS[o.type].label+'!';g.noticeTime=2;emit('power',{power:o.type});}}
-   }else if(z<.8&&z+o.length>-.5){
+    // Once a pickup reaches its normal exit, retain it for the calibrated time.
+    if(grace&&z<=-1.6&&o.pickupGrace===undefined)o.pickupGrace=grace;
+    else if(o.pickupGrace!==undefined)o.pickupGrace=Math.max(0,o.pickupGrace-dt);
+    if(aligned&&z<range&&(z> -1.6||o.pickupGrace>0)&&(Math.abs(g.y+.75-(o.height??.75))<1.6||g.jet>0||attracts)){o.hit=true;if(o.type==='coin'){g.coins++;g.combo++;g.maxCombo=Math.max(g.maxCombo,g.combo);const points=10*Math.min(3,1+Math.floor(g.combo/5))*(g.boost>0?2:1);g.score+=points;emit('coin',{lane:o.lane,points});}else if(o.type==='pack'){g.charge=Math.min(3,g.charge+1);g.notice='Jetpack gotowy • ręce w górę';g.noticeTime=2.5;emit('pack',{lane:o.lane});}else{g[o.type]=POWERUPS[o.type].seconds;g.notice=POWERUPS[o.type].label+'!';g.noticeTime=2;emit('power',{power:o.type});}}
+   }else{
+    const overlap=z<.8&&z+o.length>-.5;
     const rampApproach=o.type==='train'&&o.roof&&z>0&&g.grounded&&g.ground>ROOF_HEIGHT-.45;
     const clears=g.jet>0||(o.type==='hurdle'&&g.y>.65)||(o.type==='gate'&&g.duck)||((o.type==='train'||o.type==='movingTrain')&&(g.y>=ROOF_HEIGHT-.08||rampApproach));
-    if(!clears&&!g.shield&&g.armor>0){g.armor=0;g.shield=1.5;o.hit=true;g.notice='Tarcza ochroniła Cię!';g.noticeTime=1.4;emit('block');}
-    else if(!clears&&!g.shield){g.hp--;g.combo=0;emit('hit');g.shield=1.5;g.notice='Uważaj!';g.noticeTime=1.1;o.hit=true;g.ended=g.hp<=0;if(g.ended)emit('end');}
+    if(!aligned||clears||g.shield){delete o.pending;continue;}
+    if(!overlap&&o.pending===undefined)continue;
+    if(grace&&o.pending===undefined){o.pending=grace;continue;}
+    if(o.pending!==undefined){o.pending-=dt;if(o.pending>1e-8)continue;delete o.pending;}
+    if(g.armor>0){g.armor=0;g.shield=1.5;o.hit=true;g.notice='Tarcza ochroniła Cię!';g.noticeTime=1.4;emit('block');}
+    else {g.hp--;g.combo=0;emit('hit');g.shield=1.5;g.notice='Uważaj!';g.noticeTime=1.1;o.hit=true;g.ended=g.hp<=0;if(g.ended)emit('end');}
    }
   }
-  for(const o of g.objects)if(!['coin','pack','magnet','armor','boost','ramp'].includes(o.type)&&!o.hit&&!o.passed&&o.z+o.length<g.distance-.5){o.passed=true;g.dodges++;}
+  for(const o of g.objects)if(!['coin','pack','magnet','armor','boost','ramp'].includes(o.type)&&!o.hit&&!o.passed&&o.pending===undefined&&o.z+o.length<g.distance-.5){o.passed=true;g.dodges++;}
   for(const mission of MISSIONS)if(!g.missionDone.includes(mission.id)&&g[mission.field]>=mission.target){g.missionDone.push(mission.id);g.missionReward+=mission.reward;g.score+=mission.reward;emit('mission',{id:mission.id,points:mission.reward});}
-  for(const o of g.objects)if(o.type==='coin'&&!o.hit&&!o.missed&&o.z<g.distance-1.6){o.missed=true;g.combo=0;}
-  g.objects=g.objects.filter(o=>o.z+o.length>g.distance-5&&!(['coin','pack','magnet','armor','boost'].includes(o.type)&&o.hit));
+  for(const o of g.objects)if(o.type==='coin'&&!o.hit&&!o.missed&&o.z<g.distance-1.6&&!(o.pickupGrace>0)){o.missed=true;g.combo=0;}
+  g.objects=g.objects.filter(o=>(o.z+o.length>g.distance-5||o.pending!==undefined||o.pickupGrace>0)&&!(['coin','pack','magnet','armor','boost'].includes(o.type)&&o.hit));
  }
  return {g,step,action,drainEvents};
 }
