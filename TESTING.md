@@ -1,14 +1,20 @@
-# MOVE 1.0.0-rc.6 — hardware acceptance checklist
+# MOVE 1.0.0-rc.7 — hardware acceptance checklist
 
 This is a release candidate. Logic tests and mock integration do not establish device compatibility.
 
 ## Installation
 - [ ] Android Actions workflow succeeds at the commit under test, including Chromium smoke test.
-- [ ] Download the artifact MOVE-1.0.0-rc.6-test, unpack ZIP, compare SHA-256, install APK.
+- [ ] Download the artifact MOVE-1.0.0-rc.7-test, unpack ZIP, compare SHA-256, install APK.
 - [ ] Open app; confirm version, landscape, four profiles and three games.
 - [ ] Enable Wi-Fi / Smart View and mirror full phone screen to TV.
 - [ ] Grant camera permission; verify denied permission yields an actionable error and retry. Disconnect/revoke camera and verify graceful recovery.
 - [ ] With internet disabled (Wi-Fi enabled only for local mirroring if required), start camera and all three games. Confirm local model loads.
+
+## RC7 presentation and records
+- [ ] Compare Rail Rush labels, runner animation, trains and HUD on phone and TV; verify 3 difficulty levels, Eco and High modes.
+- [ ] Test boxing active target, combo indicator, goal net and final overtime.
+- [ ] Check legacy records remain intact, direct/mirror/LAN records separated, profile history tagged and demo does not save. Change TV tolerance and verify distinct ranking category.
+- [ ] Background a LAN run and verify it becomes unranked if continued after loss of the server.
 
 ## RC6 MOVE Sync
 - [ ] Native JVM integration test passes (session URL, read-only endpoints, asset allow-list, stale connection, shutdown).

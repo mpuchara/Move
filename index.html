@@ -88,13 +88,19 @@ h1{font-size:clamp(18px,5.6cqw,72px);line-height:.98;letter-spacing:-.055em;font
 #gestureBar{position:absolute;bottom:1%;left:30%;right:30%;text-align:center;pointer-events:none;color:#f3fcff;font-size:clamp(9px,1.1cqw,14px);text-shadow:0 1px 5px #10263e}#gestureBar[hidden]{display:none}#gestureBar .track{height:4px;margin-top:3px}#game-rail[aria-current=true],#game-boxing[aria-current=true],#game-goalkeeper[aria-current=true]{outline:3px solid #49e2b9;background:#397d80}
 #panel[data-mode="tv"]{width:80%}#tvPanel{font-size:clamp(10px,1.45cqw,18px);color:#c6e4ef}#syncClock{font:900 clamp(24px,5.4cqw,68px)/1.2 ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#fff;background:#071929;border-radius:10px;padding:.2em;white-space:nowrap}#tvDelay{display:block;width:85%;margin:.65em auto;accent-color:#49e2b9}#tvSave{background:#49e2b9;color:#102c38}
 #panel[data-mode="tv"]{max-height:88cqh;overflow:auto}#syncPanel{border-bottom:1px solid #6bacc05e;margin-bottom:.6em;padding-bottom:.6em}#syncAddress{font-size:clamp(11px,1.5cqw,20px);color:#49e2b9}
+#hud{bottom:0;pointer-events:none}
+#speed{bottom:8%;width:30%;left:35%}
+#missionbox{top:auto;bottom:8%;max-width:28cqw}
+#best-rail,#best-boxing,#best-goalkeeper,#records{white-space:pre-line;overflow-wrap:anywhere}
+#best-rail,#best-boxing,#best-goalkeeper{max-height:15cqh;overflow:auto;pointer-events:auto;font-size:clamp(9px,1.2cqw,15px)}
+#records{line-height:1.55;text-align:left;background:#10263e;padding:.6em 1em;border-radius:8px;max-height:25cqh;overflow:auto}
 </style>
 </head>
 <body>
 <main id="stage">
 <canvas id="scene" width="1280" height="720" aria-label="Gry ruchowe MOVE"></canvas>
 <div id="overlay">
-<div id="top"><span id="brand">MOVE<span style="color:#49e2b9">.</span></span><span id="playerName"></span><span id="status">MOVE • v1.0.0-rc.6</span><div><button id="sound" aria-label="Włącz lub wyłącz dźwięk" aria-pressed="true">♪</button> <button id="diagnostic" hidden aria-pressed="false" aria-label="Diagnostyka kamery">AI</button> <button id="pause" hidden aria-label="Pauza">Ⅱ</button> <button id="full" aria-label="Pełny ekran">⛶</button></div></div>
+<div id="top"><span id="brand">MOVE<span style="color:#49e2b9">.</span></span><span id="playerName"></span><span id="status">MOVE • v1.0.0-rc.7</span><div><button id="sound" aria-label="Włącz lub wyłącz dźwięk" aria-pressed="true">♪</button> <button id="diagnostic" hidden aria-pressed="false" aria-label="Diagnostyka kamery">AI</button> <button id="pause" hidden aria-label="Pauza">Ⅱ</button> <button id="full" aria-label="Pełny ekran">⛶</button></div></div>
 <div id="hud" hidden>
 <div class="stat"><small>Punkty</small><b id="score">0</b></div>
 <div class="stat"><small>Dystans</small><b id="distance">0 m</b></div>
