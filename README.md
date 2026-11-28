@@ -1,12 +1,12 @@
 # MOVE — Rail Rush
 
-**v0.7.0 | Adaptive performance and Android test build** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v0.8.0 | Railway routes and rooftop running** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
-## Android APK (v0.7.0 development build)
+## Android APK (v0.8.0 development build)
 
-[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-0.7.0-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
+[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-0.8.0-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
 
 The app uses an Android Activity and isolated WebView (no INTERNET permission), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
 
@@ -18,6 +18,14 @@ gradle -p android :app:assembleDebug
 ```
 
 See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistribution terms and set up a stable private signing key before production distribution.
+
+## New in v0.8.0
+
+- Railway ramps lead to stationary train roofs, with separate elevated coin trails. Running, jumping, crouching and switching lanes also work on roofs; leaving the roof returns the player to ground under gravity. Ground-level players cannot simply teleport onto a roof.
+- Approaching trains move toward the player within a bounded 5 m segment and then stop. This keeps the alternate ground route open; they are not yet continuously moving traffic.
+- Periodic railway tunnels with walls, ceiling and light fixtures (575–690 m of each 780 m loop). Tunnel scenery is decorative and does not limit jetpack height.
+- The HUD shows distance accumulated on train roofs. The renderer remains perspective Canvas rather than full polygonal 3D.
+- Synthetic tests check ramps, roof collection, jumps, side exits, collision and bounded train motion. Real camera gestures and visual performance remain unverified.
 
 ## New in v0.7.0
 
