@@ -1,0 +1,46 @@
+name: Deploy MOVE to GitHub Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - '*.mjs'
+      - '.nojekyll'
+      - '.github/workflows/pages.yml'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: move-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify game
+        run: |
+          for f in *.mjs; do node --check "$f"; done
+          node test.mjs
+      - name: Prepare site
+        run: |
+          mkdir -p site
+          cp index.html app.mjs engine.mjs audio.mjs progress.mjs profiles.mjs performance.mjs sports.mjs menu-gestures.mjs site/
+          touch site/.nojekyll
+          test -s site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Publish site
+        id: deployment
+        uses: actions/deploy-pages@v4
