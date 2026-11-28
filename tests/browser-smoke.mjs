@@ -23,7 +23,8 @@ try{
  const waitMode=m=>page.waitForFunction(m=>document.querySelector('#panel').dataset.mode===m,m);
  const click=id=>page.locator('#'+id).click();
  const text=id=>page.locator('#'+id).innerText();
- await page.goto(origin+'/?ai=main');await waitMode('players');await click('player-0');await waitMode('games');
+ await page.goto(origin+'/?ai=main');await waitMode('players');
+ const download=page.waitForEvent('download');await click('backupExport');const file=await download;const backup=JSON.parse(await readFile(await file.path(),'utf8'));assert.equal(backup.format,'move-profiles');backup.profiles.slots[0].name='Backup test';const input=page.locator('#backupFile');await input.setInputFiles({name:'move.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});await click('backupConfirm');assert.ok((await text('player-0')).includes('Backup test'));await click('backupUndo');await click('backupConfirm');assert.ok(!(await text('player-0')).includes('Backup test'));await input.setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{}')});await page.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('Nieobsługiwany'));assert.equal(await page.locator('#backupConfirm').isVisible(),false);await click('player-0');await waitMode('games');
  for(const game of ['rail','boxing','goalkeeper']){
   await click('game-'+game);await waitMode('menu');await click('demo');await waitMode('playing');
   await page.waitForTimeout(1400);

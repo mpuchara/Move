@@ -22,6 +22,8 @@ public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/assets/index.html";
     private static final int CAMERA_REQUEST = 41;
+    private static final int BACKUP_SAVE=42, BACKUP_OPEN=43, BACKUP_LIMIT=512*1024;
+    private String pendingBackup; private boolean backupPicker;
     private WebView web;
     private PermissionRequest pendingCamera;
     private boolean cameraDialog;
@@ -38,6 +40,47 @@ public final class MainActivity extends Activity {
         @android.webkit.JavascriptInterface public void stop(){stopLan();}
         @android.webkit.JavascriptInterface public boolean connected(){synchronized(MainActivity.this){return lan!=null&&lan.connected();}}
         @android.webkit.JavascriptInterface public void publish(String json){synchronized(MainActivity.this){if(lan!=null)lan.publish(json);}}
+    }
+
+    private void backupEvent(String name,String value){
+        if(web!=null)web.evaluateJavascript("window.dispatchEvent(new CustomEvent("+org.json.JSONObject.quote(name)+",{detail:"+org.json.JSONObject.quote(value)+"}))",null);
+    }
+    private final class BackupBridge {
+        @android.webkit.JavascriptInterface public void save(String data){runOnUiThread(()->{
+            if(backupPicker||data==null||data.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>BACKUP_LIMIT){backupEvent("move-backup-status","Nieprawidłowa kopia lub otwarte okno plików.");return;}
+            pendingBackup=data;backupPicker=true;try{
+                android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(android.content.Intent.CATEGORY_OPENABLE);i.setType("application/json");i.putExtra(android.content.Intent.EXTRA_TITLE,"MOVE-profile.json");
+                startActivityForResult(i,BACKUP_SAVE);
+            }catch(Exception e){pendingBackup=null;backupPicker=false;backupEvent("move-backup-status","Nie można otworzyć wyboru miejsca zapisu.");}
+        });}
+        @android.webkit.JavascriptInterface public void open(){runOnUiThread(()->{
+            if(backupPicker)return;backupPicker=true;try{
+                android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(android.content.Intent.CATEGORY_OPENABLE);i.setType("*/*");startActivityForResult(i,BACKUP_OPEN);
+            }catch(Exception e){backupPicker=false;backupEvent("move-backup-status","Nie można otworzyć wyboru pliku.");}
+        });}
+    }
+    @Override protected void onActivityResult(int request,int result,android.content.Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=BACKUP_SAVE&&request!=BACKUP_OPEN)return;
+        backupPicker=false;String snapshot=pendingBackup;pendingBackup=null;
+        if(result!=RESULT_OK||data==null||data.getData()==null){backupEvent("move-backup-status","Operacja anulowana.");return;}
+        Uri uri=data.getData();
+        try{
+            if(request==BACKUP_SAVE){
+                if(snapshot==null)throw new IOException("Missing snapshot");
+                try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("No output");out.write(snapshot.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+                backupEvent("move-backup-status","Kopia została zapisana.");
+            }else{
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri);java.io.ByteArrayOutputStream buf=new java.io.ByteArrayOutputStream()){
+                    if(in==null)throw new IOException("No input");byte[] bytes=new byte[4096];int n;while((n=in.read(bytes))!=-1){if(buf.size()+n>BACKUP_LIMIT)throw new IOException("Too large");buf.write(bytes,0,n);}
+                    String json=java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(buf.toByteArray())).toString();
+                    backupEvent("move-backup-data",json);
+                }
+            }
+        }catch(Exception e){backupEvent("move-backup-status","Nie udało się odczytać lub zapisać kopii. Sprawdź plik i jego rozmiar.");}
+        immersive();
     }
 
     private static boolean trusted(Uri uri) {
@@ -83,6 +126,7 @@ public final class MainActivity extends Activity {
         web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.getSettings().setMediaPlaybackRequiresUserGesture(true);
         web.addJavascriptInterface(new SyncBridge(), "MoveSync");
+        web.addJavascriptInterface(new BackupBridge(), "MoveBackup");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();

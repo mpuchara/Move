@@ -1,4 +1,4 @@
-import {cleanRecordBook,putRecord,validRecordKey} from './progress.mjs';
+import {createProgress,cleanRecordBook,putRecord,validRecordKey} from './progress.mjs';
 // Four independent local profiles; no server or account.
 export function createProfiles(raw,legacy={},legacyDifficulty='normal'){
  const outfits=[{id:'classic',label:'Turkusowy',light:'#4de2c7',dark:'#0e838e',cap:'#f45d42'},{id:'fire',label:'Ognisty',light:'#ff9865',dark:'#be3c35',cap:'#ffd064'},{id:'space',label:'Kosmiczny',light:'#aeb6ff',dark:'#5752ad',cap:'#9c82e8'},{id:'forest',label:'Leśny',light:'#b2e477',dark:'#49864b',cap:'#e4b75c'}];
@@ -17,4 +17,21 @@ export function createProfiles(raw,legacy={},legacyDifficulty='normal'){
  function record(i,g,date,category='legacy'){const p=select(i);if(!p)return false;const row={date:typeof date==='string'?date.slice(0,30):'',distance:num(g.distance),seconds:num(g.activeSeconds),coins:num(g.coins),score:num(g.score),jumps:num(g.jumps),difficulty:difficulty(g.difficulty),category:validRecordKey(category)?category:category==='unranked'?'unranked':'legacy'};p.seconds+=row.seconds;p.jumps+=row.jumps;p.history.unshift(row);p.history=p.history.slice(0,30);return true;}
  function recordSport(i,kind,level,g,key='legacy'){const p=select(i);if(!p||!Object.hasOwn(p.sports,kind)||!['easy','normal','hard'].includes(level))return false;const a=p.sports[kind];a.runs++;a.hits+=num(g.hit);if(key==='legacy')a.best[level]=Math.max(a.best[level],num(g.score));else putRecord(a.modeRecords,key,level,g.score);return true;}
  return {slots,avatars,outfits,select,edit,record,recordSport,serialize:()=>({version:1,slots}),outfit:i=>outfits.find(o=>o.id===select(i)?.outfit)||outfits[0]};
+}
+
+// Portable, local-only backup. Reject incompatible or incomplete envelopes before replacing anything.
+export const BACKUP_LIMIT=512*1024;
+export function exportProfiles(profiles,date=new Date().toISOString()){
+ const data=profiles.serialize();
+ return JSON.stringify({format:'move-profiles',version:1,createdAt:date,profiles:{version:1,slots:data.slots.map(p=>({...p,progress:createProgress(p.progress).data}))}},null,2);
+}
+export function importProfiles(text){
+ if(typeof text!=='string'||text.length>BACKUP_LIMIT||!text.trim())throw Error('Nieprawidłowy rozmiar kopii.');
+ let raw;try{raw=JSON.parse(text);}catch{throw Error('Nieprawidłowy plik JSON.');}
+ const p=raw?.profiles;
+ if(raw?.format!=='move-profiles'||raw.version!==1||p?.version!==1||!Array.isArray(p.slots)||p.slots.length!==4)throw Error('Nieobsługiwany format kopii MOVE.');
+ const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+ if(!p.slots.every((s,i)=>obj(s)&&s.id===i&&typeof s.name==='string'&&obj(s.progress)&&Array.isArray(s.history)&&obj(s.sports)))throw Error('Kopia nie zawiera czterech poprawnych profili.');
+ const next=createProfiles(p);for(const s of next.slots)s.progress=createProgress(s.progress).data;
+ return next;
 }
