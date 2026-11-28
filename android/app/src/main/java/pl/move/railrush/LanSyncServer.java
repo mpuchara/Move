@@ -15,7 +15,9 @@ final class LanSyncServer implements AutoCloseable {
     private final java.util.Set<Socket> clients=java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final String token;
     private volatile Packet packet = new Packet(0, "null");
-    private volatile long lastPoll = -1;
+    private volatile long lastAck = -1;
+    private volatile long ackAge = -1;
+    private final java.util.ArrayDeque<Long> published = new java.util.ArrayDeque<>();
     private volatile boolean closed;
     private static final class Packet {
         final long at; final String state;
@@ -29,8 +31,11 @@ final class LanSyncServer implements AutoCloseable {
         Thread accept=new Thread(this::listen,"MOVE-LAN");accept.setDaemon(true);accept.start();
     }
     String url(){return "http://"+server.getInetAddress().getHostAddress()+":"+server.getLocalPort()+"/"+token+"/";}
-    boolean connected(){return !closed&&lastPoll>=0&&clock.getAsLong()-lastPoll<1200;}
-    void publish(String json){if(!closed&&json!=null&&json.length()<=65536&&json.startsWith("{")&&json.endsWith("}"))packet=new Packet(clock.getAsLong(),json);}
+    boolean connected(){long now=clock.getAsLong();return !closed&&lastAck>=0&&now-lastAck<1200&&now-packet.at<700;}
+    long presentationAge(){return connected()?ackAge:-1;}
+    synchronized void publish(String json){if(!closed&&json!=null&&json.length()<=65536&&json.startsWith("{")&&json.endsWith("}")){long now=clock.getAsLong();packet=new Packet(now,json);published.addLast(now);while(published.size()>40)published.removeFirst();}}
+    private synchronized void acknowledge(String value,long now){try{long at=Long.parseLong(value),age=now-at;if(age>=0&&age<=700&&published.contains(at)&&at>lastPresented){lastPresented=at;lastAck=now;ackAge=ackAge<0?age:Math.round(ackAge*.75+age*.25);}}catch(NumberFormatException ignored){}}
+    private long lastPresented=-1;
     private void listen(){while(!closed){try{Socket s=server.accept();clients.add(s);try{pool.execute(()->handle(s));}catch(RejectedExecutionException e){clients.remove(s);s.close();}}catch(IOException e){if(!closed)close();}}}
     private static String line(InputStream in,int max) throws IOException {
         ByteArrayOutputStream out=new ByteArrayOutputStream();int c;
@@ -45,8 +50,8 @@ final class LanSyncServer implements AutoCloseable {
             String prefix="/"+token+"/";
             if(parts.length!=3||!parts[0].equals("GET")||!parts[1].startsWith(prefix)){reply(out,404,"text/plain",new byte[0]);return;}
             String path=parts[1].substring(prefix.length());
-            if(path.equals("state")){
-                long now=clock.getAsLong();lastPoll=now;Packet p=packet;
+            if(path.equals("state")||path.startsWith("state?ack=")){
+                long now=clock.getAsLong();if(path.startsWith("state?ack="))acknowledge(path.substring(10),now);Packet p=packet;
                 reply(out,200,"application/json",("{\"server\":"+now+",\"at\":"+p.at+",\"state\":"+p.state+"}").getBytes(StandardCharsets.UTF_8));return;
             }
             if(path.isEmpty())path="receiver.html";

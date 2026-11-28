@@ -22,8 +22,8 @@ public final class LanSyncSmoke {
    server.publish("{\"v\":1,\"seq\":9}");
    clock.set(1020);String packet=read(request(url+"state","GET"));
    check(packet.equals("{\"server\":1020,\"at\":1000,\"state\":{\"v\":1,\"seq\":9}}"),"timestamped state");
-   check(server.connected(),"connection recognized");clock.set(2300);check(!server.connected(),"disconnect detected");
-   server.publish("x".repeat(70000));check(read(request(url+"state","GET")).contains("\"seq\":9"),"oversize rejected");
+   check(!server.connected(),"poll alone is not rendering");read(request(url+"state?ack=999","GET"));check(!server.connected(),"unknown ack rejected");read(request(url+"state?ack=1000","GET"));check(server.connected()&&server.presentationAge()==20,"render acknowledgement recognized");clock.set(1600);server.publish("{\"v\":1,\"seq\":10}");read(request(url+"state?ack=1000","GET"));clock.set(2230);check(!server.connected(),"duplicate ack cannot keep alive");read(request(url+"state?ack=1600","GET"));check(server.connected(),"new fresh ack recognized");clock.set(3000);check(!server.connected(),"stale source rejected");
+   server.publish("x".repeat(70000));check(read(request(url+"state","GET")).contains("\"seq\":10"),"oversize rejected");
   }finally{server.close();}
   check(!server.connected(),"closed connection");try{request(url,"GET").getResponseCode();throw new AssertionError("server still open");}catch(IOException expected){}
   System.out.println("LAN server integration passed");

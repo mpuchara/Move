@@ -1,14 +1,19 @@
-# MOVE 1.0.0-rc.8 — hardware acceptance checklist
+# MOVE 1.0.0-rc.9 — hardware acceptance checklist
 
 This is a release candidate. Logic tests and mock integration do not establish device compatibility.
 
 ## Installation
 - [ ] Android Actions workflow succeeds at the commit under test, including Chromium smoke test.
-- [ ] Download the artifact MOVE-1.0.0-rc.8-test, unpack ZIP, compare SHA-256, install APK.
+- [ ] Download the artifact MOVE-1.0.0-rc.9-test, unpack ZIP, compare SHA-256, install APK.
 - [ ] Open app; confirm version, landscape, four profiles and three games.
 - [ ] Enable Wi-Fi / Smart View and mirror full phone screen to TV.
 - [ ] Grant camera permission; verify denied permission yields an actionable error and retry. Disconnect/revoke camera and verify graceful recovery.
 - [ ] With internet disabled (Wi-Fi enabled only for local mirroring if required), start camera and all three games. Confirm local model loads.
+
+## RC9 final checks
+- [ ] TV must draw frames before connection is accepted. Freeze receiver JavaScript or disconnect Wi-Fi; phone pauses. Duplicate polls alone must not count.
+- [ ] Compare acknowledgement age with independent high-speed video; it is not display latency.
+- [ ] 30-minute real-device session, measure thermal, battery, FPS, sample age and receiver performance. Check all three games, repeated pause/reconnect and profile persistence.
 
 ## RC8 backup / update
 - [ ] Browser and Android: export, restore, cancel, undo; reject invalid/oversized files; compare all four profiles, old records and compensation categories.
