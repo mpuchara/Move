@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {resolve,dirname,extname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const server=createServer(async(req,res)=>{
+ try{
+  const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));
+  if(!path.startsWith(root+'/')){res.writeHead(403);return res.end();}
+  const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.wasm':'application/wasm'}[extname(path)]||'application/octet-stream';
+  res.writeHead(200,{'Content-Type':mime,'Cache-Control':'no-store'});res.end(await readFile(path));
+ }catch{res.writeHead(404);res.end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+let browser;
+try{
+ browser=await chromium.launch({headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
+ const origin='http://127.0.0.1:'+server.address().port;
+ const context=await browser.newContext({viewport:{width:1280,height:720},permissions:['camera']});
+ const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const waitMode=m=>page.waitForFunction(m=>document.querySelector('#panel').dataset.mode===m,m);
+ const click=id=>page.locator('#'+id).click();
+ const text=id=>page.locator('#'+id).innerText();
+ await page.goto(origin+'/');await waitMode('players');await click('player-0');await waitMode('games');
+ for(const game of ['rail','boxing','goalkeeper']){
+  await click('game-'+game);await waitMode('menu');await click('demo');await waitMode('playing');
+  await page.waitForTimeout(1400);
+  assert.equal(await page.locator(game==='rail'?'#hud':'#sportHud').isVisible(),true);
+  if(game==='rail')assert.ok(parseInt(await text('distance'))>0,'Rail moves in demo');
+  else assert.ok(parseInt(await text('sportTime'))<30,'Sport timer runs');
+  await click('pause');await waitMode('paused');await click('finish');await waitMode('ended');await click('back');await waitMode('menu');await click('switchGame');await waitMode('games');
+ }
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('move.profiles')));
+ assert.equal(saved.slots[0].progress.runs||0,0,'demo does not save rail record');
+ assert.equal(saved.slots[0].sports.boxing.runs,0,'demo does not save boxing record');
+ await click('game-rail');await waitMode('menu');
+ // Real browser camera/video lifecycle, deterministic injected landmarks instead of an AI model.
+ const mock=`export const FilesetResolver={forVisionTasks:async()=>({})};
+ export const PoseLandmarker={createFromOptions:async()=>({detectForVideo:()=>({landmarks:[window.testPose]}),close(){}})};`;
+ await page.route('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs',route=>route.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:mock}));
+ await page.evaluate(()=>{window.testPose=Array.from({length:33},()=>({x:.5,y:.5,visibility:1}));for(const [i,x,y] of [[0,.5,.15],[11,.44,.28],[12,.56,.28],[23,.46,.51],[24,.54,.51],[25,.46,.7],[26,.54,.7],[27,.46,.9],[28,.54,.9],[15,.42,.45],[16,.58,.45]])Object.assign(window.testPose[i],{x,y});});
+ await click('primary');await waitMode('ready');
+ const pose=async(kind)=>{await page.evaluate(k=>{const p=window.testPose;p[15]={x:.42,y:.45,visibility:1};p[16]={x:.58,y:.45,visibility:1};if(k==='both'){p[15].y=.06;p[16].y=.06;}if(k==='one')p[15].y=.06;if(k==='cross'){p[15].x=.53;p[16].x=.47;p[15].y=p[16].y=.36;}},kind);await page.waitForTimeout(kind==='neutral'?350:kind==='cross'?1900:1400);};
+ await pose('neutral');await pose('both');await waitMode('playing');await pose('neutral');await pose('cross');await waitMode('paused');await pose('neutral');await pose('both');await waitMode('playing');await pose('neutral');await pose('cross');await waitMode('paused');await pose('neutral');await pose('one');await waitMode('ended');await pose('neutral');await pose('one');await waitMode('games');await pose('neutral');await pose('one');await page.waitForFunction(()=>document.querySelector('#game-boxing').getAttribute('aria-current')==='true');await pose('neutral');await pose('both');await waitMode('ready');
+ assert.deepEqual(errors,[],'no unhandled browser exceptions');
+ console.log('Browser smoke: all three demos, real fake-camera video, synthetic gesture navigation, local records passed.');
+ await context.close();
+}finally{await browser?.close();await new Promise(r=>server.close(r));}
