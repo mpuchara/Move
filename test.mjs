@@ -33,4 +33,8 @@ check(z.pace<.1,'standing slows pace');
 const h=createMotion();for(let i=1;i<=55;i++)z=h.update(p,i*33);
 for(let t=1850;t<2200;t+=33)z=h.update(crouch,t);
 const hiddenLegs=crouch.map((v,i)=>({...v,visibility:[25,26,27,28].includes(i)?0:1}));z=h.update(hiddenLegs,2233);check(z.visible&&z.duck&&!z.full,'crouch survives hidden legs');
+const fx=createGame(()=>.4);fx.action('jump');fx.action('jump');check(fx.drainEvents().filter(e=>e.type==='jump').length===1,'one jump effect');check(fx.drainEvents().length===0,'drain clears');
+fx.g.charge=1;fx.action('jet');check(fx.drainEvents()[0].type==='jet','jet effect');for(let i=0;i<120;i++)fx.step(1/60,{pace:0});check(fx.g.distance>10,'jet flies while standing');
+const combo=createGame(()=>.4);combo.g.objects=Array.from({length:6},()=>({type:'coin',lane:0,z:0,length:.1}));combo.step(.05);check(combo.g.combo===6&&combo.g.maxCombo===6,'combo streak');check(combo.g.score===80,'combo bonus');check(combo.drainEvents().filter(e=>e.type==='coin').length===6,'coin events');
+combo.g.objects=[{type:'coin',lane:1,z:-3,length:.1}];combo.step(.05);check(combo.g.combo===0,'miss resets streak');
 console.log(n+' assertions passed');
