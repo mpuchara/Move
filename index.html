@@ -85,14 +85,14 @@ h1{font-size:clamp(18px,5.6cqw,72px);line-height:.98;letter-spacing:-.055em;font
 #quality{pointer-events:auto;font:inherit;color:#eafaff;background:#224158;border:1px solid #6bacc05e;border-radius:8px;padding:.4em;max-width:100%}
 #roof{position:absolute;left:50%;top:30cqh;transform:translateX(-50%);color:#fff1b1;background:#10263ed9;border-radius:8px;padding:.4em .8em;font-size:clamp(10px,1.3cqw,16px);font-weight:850;white-space:nowrap}#roof:empty{display:none}
 #games{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1cqw;margin:1cqw 0}.gameCard{display:grid;gap:.45em;padding:1cqw;background:#244559;border-radius:12px;min-width:0}.gameCard button{font-size:clamp(10px,1.85cqw,24px);padding:.8em .4em}.gameCard small{font-size:clamp(8px,1.2cqw,14px);color:#c6e4ef}#panel[data-mode="games"]{width:85%}#sportHud{position:absolute;left:3%;right:3%;top:9%;display:flex;justify-content:space-between;font-size:clamp(10px,1.5cqw,20px)}#sportTouch{position:absolute;left:5%;right:5%;bottom:3%;text-align:center;pointer-events:none}#sportTouch button{pointer-events:auto;font-size:clamp(12px,1.8cqw,22px);margin:.2em;touch-action:none}#goalTouch{display:grid;grid-template-columns:repeat(3,1fr);max-width:45%;margin:auto}
-#gestureBar{position:absolute;bottom:1%;left:30%;right:30%;text-align:center;pointer-events:none;color:#f3fcff;font-size:clamp(9px,1.1cqw,14px);text-shadow:0 1px 5px #10263e}#gestureBar:has(#gestureHelp[hidden]){display:none}#gestureBar .track{height:4px;margin-top:3px}#game-rail[aria-current=true],#game-boxing[aria-current=true],#game-goalkeeper[aria-current=true]{outline:3px solid #49e2b9;background:#397d80}
+#gestureBar{position:absolute;bottom:1%;left:30%;right:30%;text-align:center;pointer-events:none;color:#f3fcff;font-size:clamp(9px,1.1cqw,14px);text-shadow:0 1px 5px #10263e}#gestureBar[hidden]{display:none}#gestureBar .track{height:4px;margin-top:3px}#game-rail[aria-current=true],#game-boxing[aria-current=true],#game-goalkeeper[aria-current=true]{outline:3px solid #49e2b9;background:#397d80}
 </style>
 </head>
 <body>
 <main id="stage">
 <canvas id="scene" width="1280" height="720" aria-label="Gry ruchowe MOVE"></canvas>
 <div id="overlay">
-<div id="top"><span id="brand">MOVE<span style="color:#49e2b9">.</span></span><span id="playerName"></span><span id="status">MOVE • v1.0.0-rc.1</span><div><button id="sound" aria-label="Włącz lub wyłącz dźwięk" aria-pressed="true">♪</button> <button id="diagnostic" hidden aria-pressed="false" aria-label="Diagnostyka kamery">AI</button> <button id="pause" hidden aria-label="Pauza">Ⅱ</button> <button id="full" aria-label="Pełny ekran">⛶</button></div></div>
+<div id="top"><span id="brand">MOVE<span style="color:#49e2b9">.</span></span><span id="playerName"></span><span id="status">MOVE • v1.0.0-rc.2</span><div><button id="sound" aria-label="Włącz lub wyłącz dźwięk" aria-pressed="true">♪</button> <button id="diagnostic" hidden aria-pressed="false" aria-label="Diagnostyka kamery">AI</button> <button id="pause" hidden aria-label="Pauza">Ⅱ</button> <button id="full" aria-label="Pełny ekran">⛶</button></div></div>
 <div id="hud" hidden>
 <div class="stat"><small>Punkty</small><b id="score">0</b></div>
 <div class="stat"><small>Dystans</small><b id="distance">0 m</b></div>
@@ -112,6 +112,10 @@ h1{font-size:clamp(18px,5.6cqw,72px);line-height:.98;letter-spacing:-.055em;font
 </div>
 <div id="rotate">Obróć telefon poziomo i włącz udostępnianie ekranu na TV.</div>
 </main>
-<script type="module" src="./app.mjs"></script>
+<div id="startupError" hidden role="alert" style="position:fixed;inset:0;z-index:99;background:#10263e;color:white;display:grid;place-content:center;text-align:center;padding:2rem;font:18px system-ui"><p>MOVE nie uruchomiło się. Odśwież stronę lub zaktualizuj Chrome / Android System WebView.</p><button onclick="location.reload()">Spróbuj ponownie</button></div>
+<script>
+(function(){var started=function(){return document.documentElement.getAttribute('data-move-ready')==='true';};var fail=function(){if(!started())document.getElementById('startupError').hidden=false;};window.addEventListener('error',function(e){if(e.target&&e.target.id==='moveMain')fail();});setTimeout(fail,15000);})();
+</script>
+<script id="moveMain" type="module" src="./app.mjs"></script>
 </body>
 </html>
