@@ -26,7 +26,7 @@ See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistributio
 - Prefer a dedicated classic Worker when Worker, OffscreenCanvas and createImageBitmap are available; only one frame can be in flight, stale results over 220 ms are discarded, and initialization/runtime failures fall back to main-thread inference. No image frames are uploaded. `?ai=main` forces compatibility mode for browser diagnostics.
 - Gesture timestamps follow the captured sample rather than result receipt. Diagnostics show processing backend and approximate sample age, not physical camera-to-screen latency.
 - Boxing uses MediaPipe world landmarks for 3D elbow angle and reach when valid; falls back to 2D and re-arms when coordinate space changes. Calibration rejects sparse samples and weak gestures; standing reference uses medians.
-- Actual device worker compatibility, thermal performance, and pose accuracy are not yet verified.
+- Actual device worker compatibility, thermal performance, and pose accuracy are not yet verified. CI now runs the bundled MediaPipe CPU model on a blank frame without external requests and probes the Worker-preferred pipeline with compatibility fallback. This verifies model loading and inference, not human pose accuracy.
 
 ## RC4 audit fixes
 

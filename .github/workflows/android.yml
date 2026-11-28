@@ -57,6 +57,8 @@ jobs:
           gradle-version: '8.9'
       - name: Bundle local game and pose AI
         run: bash android/prepare-assets.sh
+      - name: Real packaged model smoke
+        run: node tests/real-model-smoke.mjs
       - name: Build test APK
         run: gradle -p android :app:assembleDebug --no-daemon --stacktrace
       - name: Verify APK contents and signature

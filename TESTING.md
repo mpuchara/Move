@@ -11,6 +11,7 @@ This is a release candidate. Logic tests and mock integration do not establish d
 - [ ] With internet disabled (Wi-Fi enabled only for local mirroring if required), start camera and all three games. Confirm local model loads.
 
 ## RC5 motion pipeline
+- [ ] CI real packaged-model smoke passes; log actual Worker/Main backend. Blank-frame inference is not a human gesture accuracy test.
 - [ ] Verify Worker or Main backend on diagnostics, including fallback on older WebViews.
 - [ ] Compare sample age, FPS, camera orientation, lighting and missed gestures on real devices.
 - [ ] Test forward light punches versus lateral extension and static guard, with child/adult framing.
