@@ -1,0 +1,20 @@
+// Deliberate dwell gestures, with neutral rearming and tracking-gap rejection.
+export function createMenuGestures(){
+ let candidate='',since=0,last=null,locked=true;
+ function reset(){candidate='';since=0;last=null;locked=true;}
+ function update(p,t,aspect=16/9,mirror=true){
+  const good=i=>p?.[i]&&(p[i].visibility??1)>.55&&Number.isFinite(p[i].x)&&Number.isFinite(p[i].y)&&p[i].x>.015&&p[i].x<.985&&p[i].y>.015&&p[i].y<.985;
+  if(![0,11,12,23,24,15,16].every(good)||!Number.isFinite(t)){candidate='';last=null;return {gesture:null,progress:0};}
+  if(last!==null&&(t-last>300||t<=last)){candidate='';locked=true;}last=t;
+  const x=i=>(mirror?1-p[i].x:p[i].x)*aspect,y=i=>p[i].y,sh=Math.max(.07,Math.hypot(x(11)-x(12),y(11)-y(12))),cx=(x(11)+x(12))/2,cy=(y(11)+y(12))/2,hip=(y(23)+y(24))/2;
+  const up=[15,16].filter(i=>y(i)<y(0)-.025);
+  const cross=(x(15)-x(16))*(x(11)-x(12))<0&&[15,16].every(i=>Math.abs(x(i)-cx)<sh*.65&&y(i)>cy&&y(i)<hip);
+  let next=cross?'pause':up.length===2?'confirm':up.length===1?(x(up[0])<cx?'left':'right'):'';
+  if(!next){candidate='';locked=false;return {gesture:null,progress:0};}
+  if(locked)return {gesture:null,progress:0};
+  if(next!==candidate){candidate=next;since=t;}
+  const duration=next==='pause'?1400:900,progress=Math.min(1,(t-since)/duration);
+  if(progress===1){locked=true;return {gesture:next,progress:1};}return {gesture:null,progress};
+ }
+ return {reset,update};
+}
