@@ -1,8 +1,23 @@
 # MOVE — Rail Rush
 
-**v0.5.0 | Family profiles and activity history** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v0.6.0 | Offline Android test build** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
+
+## Android APK (v0.6.0 development build)
+
+[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-0.6.0-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
+
+The app uses an Android Activity and isolated WebView (no INTERNET permission), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
+
+Build locally (JDK 17, Gradle 8.9, Android SDK 35, Node/npm, curl, Python 3):
+```bash
+node test.mjs
+bash android/prepare-assets.sh
+gradle -p android :app:assembleDebug
+```
+
+See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistribution terms and set up a stable private signing key before production distribution.
 
 ## Start (Android / Samsung)
 
@@ -75,6 +90,6 @@ The implementation and graphics are original; no source files or assets were cop
 
 ## Known limitations and next steps
 
-The camera, real-world gestures, mobile performance and actual TV mirroring latency have not yet been validated on hardware. Synthetic tests do not establish gesture accuracy with real players. Full-body framing is required during play. This prototype is a web game, not a native APK. Next priorities: physical device tuning (especially running vs. jumping and crouching), real-camera tuning of diagnostics and personalized calibration, offline model packaging, native Android installation, offline model packaging and additional games.
+The camera, real-world gestures, mobile performance and actual TV mirroring latency have not yet been validated on hardware. Synthetic tests do not establish gesture accuracy with real players. Full-body framing is required during play. A test Android WebView package is configured; actual build and on-device behavior must be verified. Next priorities: physical device tuning (especially running vs. jumping and crouching), real-camera tuning of diagnostics and personalized calibration, offline model packaging, native device validation, performance tuning and additional games.
 
 License: MIT.
