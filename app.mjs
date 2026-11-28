@@ -9,12 +9,12 @@ import {createAudio} from './audio.mjs';
  const steps=[['lane','Przesuń się w lewo i w prawo'],['jump','Wykonaj 2–3 lekkie skoki'],['duck','Schyl się i wyprostuj 2 razy'],['run','Biegnij spokojnie w miejscu']];
  const audio=createAudio();let sound=true,particles=[],flash=0,zoneName='';try{sound=localStorage.getItem('move.sound')!=='off'}catch{}audio.setEnabled(sound);
  let difficulty='normal',progress=createProgress(),recorded=false,selected=-1,profiles=createProfiles(),activeSeconds=0,runStarted=false;
- try{const raw=JSON.parse(localStorage.getItem('move.profiles')||'null');const legacy=JSON.parse(localStorage.getItem('move.progress')||'{}');profiles=createProfiles(raw,legacy,localStorage.getItem('move.difficulty'));}catch{}
+ try{const raw=JSON.parse(localStorage.getItem('move.profiles')||'null');const legacy=JSON.parse(localStorage.getItem('move.progress')||'{}');profiles=createProfiles(raw,legacy,localStorage.getItem('move.difficulty'));if(!raw||raw.version!==1)localStorage.setItem('move.profiles',JSON.stringify(profiles.serialize()));}catch{}
  function persistProfiles(){try{localStorage.setItem('move.profiles',JSON.stringify(profiles.serialize()));}catch{}}
  function saveProgress(){if(selected<0)return;const p=profiles.select(selected);p.progress=progress.data;p.difficulty=difficulty;persistProfiles();}
  function refreshPlayers(){for(const p of profiles.slots){const btn=$('player-'+p.id);btn.textContent=p.avatar+' '+p.name;const meta=$('player-meta-'+p.id);const pp=createProgress(p.progress).data;meta.textContent=pp.runs+' biegów • '+pp.distance+' m';}}
  function choosePlayer(i){const p=profiles.select(i);if(!p)return;selected=i;progress=createProgress(p.progress);difficulty=p.difficulty;$('difficulty').value=difficulty;$('playerName').textContent=p.avatar+' '+p.name;saveProgress();home();}
- function playerMenu(){stopCamera();wake?.release().catch(()=>{});selected=-1;runStarted=false;recorded=false;game=createGame();$('playerName').textContent='';setMode('players');show('Wybierz gracza','Każdy domownik ma własną postać, rekordy i osiągnięcia.');refreshPlayers();status.textContent='MOVE • v0.5.0';}
+ function playerMenu(){particles=[];flash=0;stopCamera();wake?.release().catch(()=>{});selected=-1;runStarted=false;recorded=false;game=createGame();$('playerName').textContent='';setMode('players');show('Wybierz gracza','Każdy domownik ma własną postać, rekordy i osiągnięcia.');refreshPlayers();status.textContent='MOVE • v0.5.0';}
  function refreshProfile(){const p=profiles.select(selected);if(!p)return;$('editName').value=p.name;$('editAvatar').value=p.avatar;$('editOutfit').value=p.outfit;$('profileStats').textContent='Czas ruchu: '+Math.floor(p.seconds/60)+' min '+p.seconds%60+' s • Skoki: '+p.jumps;$('history').textContent=p.history.length?p.history.slice(0,8).map(h=>(h.date||'—').slice(0,10)+' • '+h.distance+' m • '+h.score+' pkt • '+h.coins+' monet • '+h.seconds+' s • '+DIFFICULTIES[h.difficulty].label).join('\n'):'Nie ma jeszcze zapisanych biegów.';}
  for(const p of profiles.slots)$('player-'+p.id).onclick=()=>choosePlayer(p.id);
  $('editProfile').onclick=()=>{setMode('profile');show('Twój profil','Zmień nazwę, awatar i strój.');refreshProfile();};
@@ -29,7 +29,7 @@ import {createAudio} from './audio.mjs';
  async function full(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen?.();}catch{}try{await screen.orientation?.lock?.('landscape')}catch{}}
  async function keepAwake(){try{if(wake&&!wake.released)return;wake=await navigator.wakeLock?.request('screen')}catch{}}
  function stopCamera(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;detector?.close();detector=null;preview.hidden=true;cameraMode=false;}
- function home(){if(selected<0){playerMenu();return;}stopCamera();runStarted=false;wake?.release().catch(()=>{});game=createGame();setMode('menu');show('RAIL RUSH','Wskocz na tory. Biegnij, skacz i omijaj pociągi. Telefon rozpoznaje ruchy całego ciała.','Uruchom kamerę');status.textContent='MOVE • v0.5.0';}
+ function home(){particles=[];flash=0;if(selected<0){playerMenu();return;}stopCamera();runStarted=false;wake?.release().catch(()=>{});game=createGame();setMode('menu');show('RAIL RUSH','Wskocz na tory. Biegnij, skacz i omijaj pociągi. Telefon rozpoznaje ruchy całego ciała.','Uruchom kamerę');status.textContent='MOVE • v0.5.0';}
  function calibrate(){calibrationIndex=0;calibrationSamples=[];motion.reset();pose={visible:false,ready:false,pace:0,duck:false,events:[]};readySince=0;setMode('calibrating');show('Kalibracja','Stań na środku kadru, cała sylwetka musi być widoczna. Stój spokojnie przez 1,5 sekundy.');guide.textContent='Ustaw telefon poziomo pod TV. Stań 2–3 m od kamery.';}
  async function startCamera(){
   if(busy)return;busy=true;cameraMode=true;setMode('loading');show('Uruchamianie AI','Pobieranie modelu rozpoznawania pozy i uruchamianie kamery…');status.textContent='Ładowanie MediaPipe';
@@ -68,10 +68,10 @@ import {createAudio} from './audio.mjs';
   if(k==='ArrowUp'||k===' '||k==='w')game.action('jump');
   if(k==='j')game.action('jet');
  }
- addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Escape','p','j','w','a','s','d','Shift'].includes(e.key))e.preventDefault();if(e.repeat)return;keys.add(e.key);if(e.key==='p'||e.key==='Escape'){if(mode==='playing')pause();else if(mode==='paused')resume();return;}if(mode==='playing'&&!cameraMode)keyAction(e.key);});
+ addEventListener('keydown',e=>{if(e.target?.matches?.('input,textarea,select,[contenteditable]')||!['playing','paused'].includes(mode))return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Escape','p','j','w','a','s','d','Shift'].includes(e.key))e.preventDefault();if(e.repeat)return;keys.add(e.key);if(e.key==='p'||e.key==='Escape'){if(mode==='playing')pause();else if(mode==='paused')resume();return;}if(mode==='playing'&&!cameraMode)keyAction(e.key);});
  addEventListener('keyup',e=>keys.delete(e.key));addEventListener('blur',()=>keys.clear());
  for(const el of document.querySelectorAll('[data-key]')){const k=el.dataset.key;el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);keys.add(k);keyAction(k);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,()=>keys.delete(k));}
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing'){hiddenPause=true;pause();}else if(!document.hidden){if(mode!=='menu')keepAwake();if(hiddenPause){hiddenPause=false;}}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing'){hiddenPause=true;pause();}else if(!document.hidden){if(cameraMode||runStarted)keepAwake();if(hiddenPause){hiddenPause=false;}}});
  function detect(now){
   if(!detector||video.readyState<2||now-lastDetect<42||video.currentTime===lastVideo)return;
   lastDetect=now;lastVideo=video.currentTime;
