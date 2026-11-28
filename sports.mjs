@@ -8,8 +8,12 @@ export function createSports(kind='boxing',difficulty='normal',random=Math.rando
  function spawn(){let zone=Math.floor(random()*(boxing?2:6));if(zone===previous)zone=(zone+1)%(boxing?2:6);previous=zone;g.target={zone,age:0,limit:rate,grace};}
  function success(){g.hit++;g.combo++;g.maxCombo=Math.max(g.combo,g.maxCombo);g.score+=100+Math.min(5,g.combo-1)*20;g.target=null;wait=.34;g.notice=boxing?'CELNY CIOS!':'OBRONA!';g.noticeTime=.65;emit('coin');}
  function fail(){g.miss++;g.combo=0;g.target=null;wait=.34;g.notice=boxing?'Następny cel!':'GOL!';g.noticeTime=.65;emit('hit');}
- function action(a){if(g.ended||!g.target)return false;const zone=typeof a==='number'?a:-1;if(zone!==g.target.zone)return false;if(!boxing&&g.target.age<g.target.limit*.63)return false;success();return true;}
- function step(dt,input={}){if(g.ended||!Number.isFinite(dt)||dt<=0)return;dt=Math.min(.05,dt);g.seconds=Math.max(0,g.seconds-dt);g.noticeTime=Math.max(0,g.noticeTime-dt);if(g.seconds<=1e-8){g.seconds=0;g.ended=true;g.target=null;emit('end');return;}if(g.target){g.target.age+=dt;if(!boxing&&input.zones?.includes(g.target.zone))action(g.target.zone);if(g.target&&g.target.age>=g.target.limit+grace)fail();}else{wait-=dt;if(wait<=0)spawn();}}
+ function action(a){if(g.ended||!g.target)return false;const zone=typeof a==='number'?a:-1;if(zone!==g.target.zone)return false;if(!boxing&&g.target.age+1e-8<g.target.limit)return false;success();return true;}
+ function step(dt,input={}){if(g.ended||!Number.isFinite(dt)||dt<=0)return;dt=Math.min(.05,dt);g.seconds=Math.max(0,g.seconds-dt);if(g.seconds<1e-8)g.seconds=0;g.noticeTime=Math.max(0,g.noticeTime-dt);
+  if(g.target){g.target.age+=dt;if(!boxing&&input.zones?.includes(g.target.zone))action(g.target.zone);if(g.target&&g.target.age+1e-8>=g.target.limit+grace)fail();}
+  else if(g.seconds>0){wait-=dt;if(wait<=0)spawn();}
+  if(g.seconds===0&&!g.target){g.ended=true;emit('end');}
+ }
  return {g,step,action,drainEvents:()=>events.splice(0)};
 }
 
