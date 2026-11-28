@@ -1,14 +1,14 @@
 # MOVE — Rail Rush
 
-**v1.0.0-rc.3 | TV hands-free release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v1.0.0-rc.4 | TV hands-free release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
-## Android APK (v1.0.0-rc.3 development build)
+## Android APK (v1.0.0-rc.4 development build)
 
 CI uses Ubuntu 24.04 with the runner's installed Android command-line tools. It installs SDK 35 and build-tools 35.0.0 directly; the deprecated SDK `tools` package is not requested.
 
-[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.3-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
+[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.4-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
 
 The app uses an Android Activity and isolated WebView (no INTERNET permission), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
 
@@ -21,10 +21,21 @@ gradle -p android :app:assembleDebug
 
 See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistribution terms and set up a stable private signing key before production distribution.
 
-## TV latency compensation (v1.0.0-rc.3)
+## RC4 audit fixes
+
+- A01: reaction grace is limited by both time and a maximum 2.5 m of relative travel after first detected contact (plus one physics substep); this is still a compatibility-mode approximation, not TV presentation synchronization.
+- A02: stationary poses and passive jet flight do not count as activity; full fresh pose required. Prior activity totals cannot be reconstructed reliably and are retained.
+- A04: partial leg occlusion during crouching is tolerated for up to 250 ms, then tracking is invalidated. App pauses when full tracking is stale for over 350 ms or visible pose over 300 ms.
+- A05: late pickups cannot be collected more than 3 m behind the player.
+- A06/A10: goalkeeper saves resolve at ball arrival; final active sport target gets its own deadline after the 30-second round timer expires. No additional target starts in overtime.
+- A07: frame gaps up to 250 ms use bounded physics substeps; larger gaps trigger explicit technical pause, rather than silently dropping gameplay time.
+
+Remaining audit items: actual model/hardware accuracy (A03), separate record policies for compensated play (A08), stable signing (A09), module separation (A11), visual polish (A12), and full MOVE Sync architecture.
+
+## TV latency compensation (introduced in v1.0.0-rc.3)
 
 - In a game's menu, select **TV: wył.**. The live monotonic millisecond clock is updated on each animation frame. With screen mirroring active, photograph phone and TV together using another device. Subtract the TV clock from the phone clock; repeat several times and enter the typical difference (0–600 ms, 10 ms increments). Zero disables compensation. The setting is stored locally for the device.
-- A camera-mode run freezes a bounded reaction allowance: measured TV delay plus an estimated 50–150 ms input margin based on local inference timing and pose frame rate, capped at 750 ms. Rail Rush defers collision verdicts and briefly retains passed pickups; Boxing and Goalkeeper extend target deadlines. Unanswered hazards still count. Demo runs are unchanged. This changes game adjudication, not screen-mirroring latency; no display timestamps are received from the TV. The clock measurement is approximate and should be repeated when TV mode or mirroring changes.
+- A camera-mode run freezes a bounded reaction allowance: measured TV delay plus an estimated 50–150 ms input margin based on local inference timing and pose frame rate, capped at 750 ms. Rail Rush defers collision verdicts and briefly retains passed pickups within the spatial limits above; Boxing and Goalkeeper extend target deadlines. Unanswered hazards still count. Demo runs are unchanged. This changes game adjudication, not screen-mirroring latency; no display timestamps are received from the TV. The clock measurement is approximate and should be repeated when TV mode or mirroring changes.
 - Prefer TV game mode if available; keep both screens visible for calibration. Real-device accuracy, changing buffer delay and action-to-TV feedback latency require testing.
 
 ## New in v1.0.0-rc.2
@@ -65,7 +76,7 @@ Lower both hands between commands. Incomplete tracking and interrupted samples c
 - Auto quality starts at Balanced, lowers quality after sustained overload and raises it after sustained headroom. Manual Eco / Standard / High overrides are saved on the device.
 - Render resolution targets: 800×450 / 1024×576 / 1280×720. Frame-rate caps: 30 / 45 / 60 FPS. Pose detection targets: 18 / 24 / 30 FPS, subject to camera, WebView and device speed.
 - Batched track geometry, fewer distant details in Eco, bounded particles, HUD refresh up to 10 Hz with unchanged text/width suppressed. Menus render at up to 8 FPS; pose inference stops outside camera-use modes and in hidden pages.
-- Slow frames use bounded physics substeps, reducing time lost during inference stalls. Catch-up capped at 120 ms for safety; long stalls still lose simulated time.
+- Slow frames use bounded physics substeps, reducing time lost during inference stalls. RC4 supersedes this with 250 ms catch-up and explicit technical pauses for longer stalls.
 - AI diagnostic panel shows measured render FPS and draw time in addition to inference FPS and time. These measure local processing only, not camera-to-TV or gesture-to-screen latency. No real-device power, thermal or latency benchmarks yet.
 
 ## Start (Android / Samsung)
