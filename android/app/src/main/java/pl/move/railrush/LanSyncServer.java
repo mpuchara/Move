@@ -63,7 +63,8 @@ final class LanSyncServer implements AutoCloseable {
     long presentationAge(){return connected()?ackAge:-1;}
     synchronized void publish(String json){if(!closed&&json!=null&&json.length()<=65536&&json.startsWith("{")&&json.endsWith("}")){long now=clock.getAsLong();packet=new Packet(now,json);published.addLast(now);while(published.size()>80)published.removeFirst();}}
     boolean imageRequested(){return !closed&&lastImageRequest>=0&&clock.getAsLong()-lastImageRequest<2000;}
-    synchronized void publishImage(String jpeg){if(!closed&&imageRequested()&&jpeg!=null&&jpeg.length()<250000&&jpeg.startsWith("data:image/jpeg;base64,")&&jpeg.substring(23).matches("[A-Za-z0-9+/=]+")){long now=clock.getAsLong();image=new Packet(now,jpeg);published.addLast(now);while(published.size()>80)published.removeFirst();}}
+    synchronized void publishImage(String jpeg){if(!closed&&imageRequested()&&jpeg!=null&&jpeg.length()<500000&&jpeg.startsWith("data:image/jpeg;base64,")&&validBase64(jpeg)){long now=clock.getAsLong();image=new Packet(now,jpeg);published.addLast(now);while(published.size()>80)published.removeFirst();}}
+    private static boolean validBase64(String s){if(s.length()<=23)return false;for(int i=23;i<s.length();i++){char c=s.charAt(i);if(!(c>='A'&&c<='Z'||c>='a'&&c<='z'||c>='0'&&c<='9'||c=='+'||c=='/'||c=='='))return false;}return true;}
     private synchronized void acknowledge(String value,long now){try{long at=Long.parseLong(value),age=now-at;if(age>=0&&age<=700&&published.contains(at)&&at>lastPresented){lastPresented=at;lastAck=now;ackAge=ackAge<0?age:Math.round(ackAge*.75+age*.25);}}catch(NumberFormatException ignored){}}
     private long lastPresented=-1;
     private void listen(){while(!closed){try{Socket s=server.accept();clients.add(s);try{pool.execute(()->handle(s));}catch(RejectedExecutionException e){clients.remove(s);s.close();}}catch(IOException e){if(!closed)close();}}}
@@ -90,7 +91,7 @@ final class LanSyncServer implements AutoCloseable {
             if(path.equals("image")||path.startsWith("image?ack=")){
                 long now=clock.getAsLong();lastImageRequest=now;
                 if(path.startsWith("image?ack="))acknowledge(path.substring(10),now);
-                Packet frame=image,p=packet;String jpeg=now-frame.at<1000?frame.state:"";
+                Packet frame=image,p=packet;if(path.equals("image?ack="+frame.at)){reply(out,204,"application/json",new byte[0]);return;}String jpeg=now-frame.at<1000?frame.state:"";
                 reply(out,200,"application/json",("{\"at\":"+frame.at+",\"jpeg\":\""+jpeg+"\",\"state\":"+p.state+"}").getBytes(StandardCharsets.UTF_8));return;
             }
             if(path.isEmpty())path="receiver-legacy.html";
@@ -99,7 +100,7 @@ final class LanSyncServer implements AutoCloseable {
         }catch(IOException ignored){}finally{clients.remove(socket);}
     }
     private static void reply(OutputStream out,int code,String mime,byte[] body)throws IOException{
-        String head="HTTP/1.1 "+code+(code==200?" OK":code==409?" Conflict":" Not Found")+"\r\nContent-Type: "+mime+"\r\nContent-Length: "+body.length+"\r\nCache-Control: no-store\r\nConnection: close\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'\r\n\r\n";
+        String head="HTTP/1.1 "+code+(code==200?" OK":code==204?" No Content":code==409?" Conflict":" Not Found")+"\r\nContent-Type: "+mime+"\r\nContent-Length: "+body.length+"\r\nCache-Control: no-store\r\nConnection: close\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'\r\n\r\n";
         out.write(head.getBytes(StandardCharsets.US_ASCII));out.write(body);out.flush();
     }
     public void close(){closed=true;try{server.close();}catch(IOException ignored){}for(Socket s:clients)try{s.close();}catch(IOException ignored){}pool.shutdownNow();}

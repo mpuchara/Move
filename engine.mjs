@@ -51,12 +51,12 @@ export function createGame(random=Math.random,difficulty='normal',allowanceMs=0)
   if(g.ended)return;
   if(!Number.isFinite(dt)||dt<=0)return;dt=Math.min(.05,dt);
   g.duck=!!input.duck&&!g.jet&&g.grounded;
-  g.pace+=(Math.max(0,Math.min(1,input.pace||0))-g.pace)*Math.min(1,dt*4);
+  g.pace+=(Math.max(0,Math.min(1,input.pace||0))-g.pace)*Math.min(1,dt*7);
   const runSpeed=g.pace*(10+Math.min(12,g.distance/150))*config.speed;
   const target=g.jet>0?Math.max(14,runSpeed)*1.20:runSpeed;
-  g.speed+=(target-g.speed)*Math.min(1,dt*2.8);
+  g.speed+=(target-g.speed)*Math.min(1,dt*5.5);
   const d=g.speed*dt;g.distance+=d;g.score+=d*(g.boost>0?2:1);
-  g.x+=(g.lane-g.x)*Math.min(1,dt*15);
+  g.x+=(g.lane-g.x)*Math.min(1,dt*20);
   for(const key of ['magnet','armor','boost'])g[key]=Math.max(0,g[key]-dt);
   g.shield=Math.max(0,g.shield-dt);g.noticeTime=Math.max(0,g.noticeTime-dt);
   while(g.next<g.distance+95){spawn(g.next);g.next+=Math.max(30,(30+random()*11)*config.spacing);}

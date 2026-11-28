@@ -4,7 +4,7 @@ import {makeSnapshot,createClockSync,createSnapshotBuffer} from './sync.mjs';
 import {createFrameGate} from './pose-pipeline.mjs';
 import {createMenuGestures,createReadyStart,startArmsRaised} from './menu-gestures.mjs';
 import {createSports,createSportsMotion} from './sports.mjs';
-import {createPerformance,simulationSteps,frameTiming} from './performance.mjs';
+import {createPerformance,simulationSteps,frameTiming,createTvQuality} from './performance.mjs';
 import {createProgress,recordClass,recordLabel,recordText,cleanRecordBook,putRecord,validRecordKey} from './progress.mjs';
 import {createProfiles,exportProfiles,importProfiles,BACKUP_LIMIT} from './profiles.mjs';
 import {createGame,createMotion,DIFFICULTIES,POWERUPS,MISSIONS,ROOF_HEIGHT,tunnelAt,reactionAllowance,isActiveMotion,MAX_LATE_TRAVEL,PICKUP_EXIT} from './engine.mjs';
@@ -145,5 +145,9 @@ for(let t=1100;t<1550;t+=50)result=gate.update(t,true,true);check(!result.start,
 gate.reset();gate.update(0,true,false);gate.update(500,true,false);check(gate.update(550,true,false).seconds===5,'RC14 stalled clock resets countdown');
 const raised=p.map(v=>({...v}));raised[15].y=.22;raised[16].y=.22;check(startArmsRaised(raised),'RC14 wrists above shoulders suffice');raised[15].visibility=.1;raised[13].y=.2;check(startArmsRaised(raised),'RC14 clipped wrist uses elbow');check(!startArmsRaised(p),'RC14 neutral arms not start gesture');
 const snap=makeSnapshot({seq:1,mode:'ready',rail:createGame().g,startIn:3,startBlock:'pose'});check(snap.startIn===3&&snap.startBlock==='pose','RC14 TV countdown and blocker');
+}
+{
+const tv=createTvQuality();check(tv.settings().width===960&&tv.settings().fps===24,'RC15 default 540p24');for(let t=0;t<=7000;t+=100)tv.sample(t,{encodeMs:15,ackMs:90,aiAge:50,renderFps:50});check(tv.settings().width===1280&&tv.settings().fps===30,'RC15 headroom raises quality');for(let t=8000;t<14000;t+=100)tv.sample(t,{encodeMs:80,ackMs:500,aiAge:190,renderFps:20});check(tv.settings().width===640,'RC15 load lowers quality');tv.reset();check(tv.settings().width===960,'RC15 new TV resets quality');
+const response=createGame(()=>.5);response.g.next=1e6;for(let i=0;i<8;i++)response.step(.025,{pace:1});check(response.g.speed>2.5,'RC15 responsive acceleration');response.g.lane=1;for(let i=0;i<4;i++)response.step(.025,{pace:1});check(response.g.x>.85,'RC15 quick lane response');for(let i=0;i<40;i++)response.step(.025,{pace:0});check(response.g.speed<.5,'RC15 fast stop');
 }
 console.log(n+' assertions passed');

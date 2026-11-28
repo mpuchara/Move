@@ -29,3 +29,17 @@ export function simulationSteps(dt){
 
 // A long scheduling stall must pause gameplay, never silently consume a partial frame.
 export function frameTiming(previous,now){const dt=previous===null?0:(now-previous)/1000;return Number.isFinite(dt)&&dt>=0?{dt:dt>.25?0:dt,stalled:dt>.25}:{dt:0,stalled:false};}
+
+ // Independent TV encoder quality: the camera remains the priority.
+ export function createTvQuality(){
+ const levels=[{width:640,height:360,fps:15,jpeg:.68},{width:960,height:540,fps:24,jpeg:.78},{width:1280,height:720,fps:30,jpeg:.84}];
+ let level=1,slowSince=null,fastSince=null,lastChange=-Infinity;
+ function sample(now,{encodeMs=0,ackMs=-1,aiAge=0,renderFps=0}={}){
+ const heavy=encodeMs>55||ackMs>350||aiAge>170||(renderFps>0&&renderFps<25),light=encodeMs>0&&encodeMs<28&&ackMs>=0&&ackMs<165&&aiAge<100&&renderFps>=40;
+ slowSince=heavy?(slowSince??now):null;fastSince=light?(fastSince??now):null;
+ if(slowSince!==null&&now-slowSince>=1500&&now-lastChange>=2000&&level>0){level--;lastChange=now;slowSince=fastSince=null;}
+ else if(fastSince!==null&&now-fastSince>=6000&&now-lastChange>=6000&&level<2){level++;lastChange=now;slowSince=fastSince=null;}
+ return levels[level];
+ }
+ return {settings:()=>levels[level],sample,reset(){level=1;slowSince=fastSince=null;lastChange=-Infinity;}};
+ }
