@@ -20,6 +20,8 @@ final class LanSyncServer implements AutoCloseable {
     private static final long PAIR_TTL=90000;
     private static final class Pair {final String id,code;final InetAddress peer;final long expires;Pair(String id,String code,InetAddress peer,long expires){this.id=id;this.code=code;this.peer=peer;this.expires=expires;}}
     private volatile Packet packet = new Packet(0, "null");
+    private volatile Packet image = new Packet(0, "");
+    private volatile long lastImageRequest=-1;
     private volatile long lastAck = -1;
     private volatile long ackAge = -1;
     private final java.util.ArrayDeque<Long> published = new java.util.ArrayDeque<>();
@@ -40,7 +42,7 @@ final class LanSyncServer implements AutoCloseable {
     private String secret(){byte[] bytes=new byte[16];random.nextBytes(bytes);StringBuilder out=new StringBuilder();for(byte b:bytes)out.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return out.toString();}
     private synchronized Pair currentPair(){if(pending!=null&&clock.getAsLong()>=pending.expires)pending=null;return pending;}
     synchronized String pendingCode(){Pair p=currentPair();return p==null?"":p.code;}
-    synchronized boolean approve(String code){Pair p=currentPair();if(closed||p==null||!p.code.equals(code))return false;token=secret();approvedPair=p.id;approvedPeer=p.peer;pending=null;lastAck=-1;ackAge=-1;lastPresented=-1;return true;}
+    synchronized boolean approve(String code){Pair p=currentPair();if(closed||p==null||!p.code.equals(code))return false;token=secret();approvedPair=p.id;approvedPeer=p.peer;pending=null;lastAck=-1;ackAge=-1;lastPresented=-1;lastImageRequest=-1;image=new Packet(0, "");return true;}
     private InetAddress approvedPeer;
     private synchronized void pairing(String path,InetAddress peer,OutputStream out)throws IOException{
         if(path.equals("/")){
@@ -59,7 +61,9 @@ final class LanSyncServer implements AutoCloseable {
     private static void redirect(OutputStream out,String location)throws IOException{out.write(("HTTP/1.1 302 Found\r\nLocation: "+location+"\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));out.flush();}
     boolean connected(){long now=clock.getAsLong();return !closed&&lastAck>=0&&now-lastAck<1200&&now-packet.at<700;}
     long presentationAge(){return connected()?ackAge:-1;}
-    synchronized void publish(String json){if(!closed&&json!=null&&json.length()<=65536&&json.startsWith("{")&&json.endsWith("}")){long now=clock.getAsLong();packet=new Packet(now,json);published.addLast(now);while(published.size()>40)published.removeFirst();}}
+    synchronized void publish(String json){if(!closed&&json!=null&&json.length()<=65536&&json.startsWith("{")&&json.endsWith("}")){long now=clock.getAsLong();packet=new Packet(now,json);published.addLast(now);while(published.size()>80)published.removeFirst();}}
+    boolean imageRequested(){return !closed&&lastImageRequest>=0&&clock.getAsLong()-lastImageRequest<2000;}
+    synchronized void publishImage(String jpeg){if(!closed&&imageRequested()&&jpeg!=null&&jpeg.length()<250000&&jpeg.startsWith("data:image/jpeg;base64,")&&jpeg.substring(23).matches("[A-Za-z0-9+/=]+")){long now=clock.getAsLong();image=new Packet(now,jpeg);published.addLast(now);while(published.size()>80)published.removeFirst();}}
     private synchronized void acknowledge(String value,long now){try{long at=Long.parseLong(value),age=now-at;if(age>=0&&age<=700&&published.contains(at)&&at>lastPresented){lastPresented=at;lastAck=now;ackAge=ackAge<0?age:Math.round(ackAge*.75+age*.25);}}catch(NumberFormatException ignored){}}
     private long lastPresented=-1;
     private void listen(){while(!closed){try{Socket s=server.accept();clients.add(s);try{pool.execute(()->handle(s));}catch(RejectedExecutionException e){clients.remove(s);s.close();}}catch(IOException e){if(!closed)close();}}}
@@ -83,13 +87,19 @@ final class LanSyncServer implements AutoCloseable {
                 long now=clock.getAsLong();if(path.startsWith("state?ack="))acknowledge(path.substring(10),now);Packet p=packet;
                 reply(out,200,"application/json",("{\"server\":"+now+",\"at\":"+p.at+",\"state\":"+p.state+"}").getBytes(StandardCharsets.UTF_8));return;
             }
-            if(path.isEmpty())path="receiver.html";
-            if(!java.util.Arrays.asList("receiver.html","receiver.bundle.js","receiver.mjs","renderer.mjs","sync.mjs","engine.mjs").contains(path)){reply(out,404,"text/plain",new byte[0]);return;}
+            if(path.equals("image")||path.startsWith("image?ack=")){
+                long now=clock.getAsLong();lastImageRequest=now;
+                if(path.startsWith("image?ack="))acknowledge(path.substring(10),now);
+                Packet frame=image,p=packet;String jpeg=now-frame.at<1000?frame.state:"";
+                reply(out,200,"application/json",("{\"at\":"+frame.at+",\"jpeg\":\""+jpeg+"\",\"state\":"+p.state+"}").getBytes(StandardCharsets.UTF_8));return;
+            }
+            if(path.isEmpty())path="receiver-legacy.html";
+            if(!java.util.Arrays.asList("receiver-legacy.html","receiver-legacy.js","receiver.html","receiver.bundle.js","receiver.mjs","renderer.mjs","sync.mjs","engine.mjs").contains(path)){reply(out,404,"text/plain",new byte[0]);return;}
             try(InputStream asset=assets.open(path);ByteArrayOutputStream buf=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=asset.read(b))!=-1){buf.write(b,0,n);if(buf.size()>262144)throw new IOException("Asset limit");}reply(out,200,path.endsWith(".html")?"text/html; charset=utf-8":"application/javascript; charset=utf-8",buf.toByteArray());}
         }catch(IOException ignored){}finally{clients.remove(socket);}
     }
     private static void reply(OutputStream out,int code,String mime,byte[] body)throws IOException{
-        String head="HTTP/1.1 "+code+(code==200?" OK":code==409?" Conflict":" Not Found")+"\r\nContent-Type: "+mime+"\r\nContent-Length: "+body.length+"\r\nCache-Control: no-store\r\nConnection: close\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'\r\n\r\n";
+        String head="HTTP/1.1 "+code+(code==200?" OK":code==409?" Conflict":" Not Found")+"\r\nContent-Type: "+mime+"\r\nContent-Length: "+body.length+"\r\nCache-Control: no-store\r\nConnection: close\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'\r\n\r\n";
         out.write(head.getBytes(StandardCharsets.US_ASCII));out.write(body);out.flush();
     }
     public void close(){closed=true;try{server.close();}catch(IOException ignored){}for(Socket s:clients)try{s.close();}catch(IOException ignored){}pool.shutdownNow();}

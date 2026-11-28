@@ -102,7 +102,7 @@ export function createMotion(){
  const percentile=(xs,p)=>{const a=xs.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?a[Math.floor((a.length-1)*p)]:0;};
  function tune(kind,values){
   const v=percentile(values.map(x=>Math.abs(x)),.85);
-  if(values.filter(Number.isFinite).length<6||v<({lane:.12,jump:.06,duck:.18,run:.06}[kind]??Infinity))return false;
+  if(values.filter(Number.isFinite).length<6||v<({lane:.12,jump:.075,duck:.18,run:.06}[kind]??Infinity))return false;
   const cfg={lane:[.40,.15,.45],jump:[.40,.055,.14],duck:[.52,.20,.75],run:[.40,.045,.12]}[kind];
   if(!cfg)return false;
   thresholds[kind]=clamp(v*cfg[0],cfg[1],cfg[2]);return true;

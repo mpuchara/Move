@@ -42,6 +42,8 @@ public final class MainActivity extends Activity {
         @android.webkit.JavascriptInterface public String pendingCode(){synchronized(MainActivity.this){return lan==null?"":lan.pendingCode();}}
         @android.webkit.JavascriptInterface public boolean approve(String code){synchronized(MainActivity.this){return lan!=null&&lan.approve(code);}}
         @android.webkit.JavascriptInterface public long presentationAge(){synchronized(MainActivity.this){return lan==null?-1:lan.presentationAge();}}
+        @android.webkit.JavascriptInterface public boolean imageRequested(){synchronized(MainActivity.this){return lan!=null&&lan.imageRequested();}}
+        @android.webkit.JavascriptInterface public void publishImage(String jpeg){synchronized(MainActivity.this){if(lan!=null)lan.publishImage(jpeg);}}
         @android.webkit.JavascriptInterface public void publish(String json){synchronized(MainActivity.this){if(lan!=null)lan.publish(json);}}
     }
 
