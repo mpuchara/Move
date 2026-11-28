@@ -44,7 +44,7 @@ export function createGame(random=Math.random,difficulty='normal',allowanceMs=0)
    const along=g.distance-o.z;
    if(along<0||along>o.length)continue;
    if(o.type==='ramp'){const h=(o.height||ROOF_HEIGHT)*along/o.length;if(h<=g.y+.40)height=Math.max(height,h);}
-   if(o.type==='train'&&g.y>=ROOF_HEIGHT-.10)height=Math.max(height,ROOF_HEIGHT);
+   if(o.type==='train'&&(g.y>=ROOF_HEIGHT-.10||(o.roof&&g.grounded&&g.ground>=ROOF_HEIGHT-.40)))height=Math.max(height,ROOF_HEIGHT);
   }
   return height;
  }
