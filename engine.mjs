@@ -102,7 +102,7 @@ export function createMotion(){
  const percentile=(xs,p)=>{const a=xs.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?a[Math.floor((a.length-1)*p)]:0;};
  function tune(kind,values){
   const v=percentile(values.map(x=>Math.abs(x)),.85);
-  if(values.length<5||v<.05)return false;
+  if(values.filter(Number.isFinite).length<6||v<({lane:.24,jump:.12,duck:.18,run:.12}[kind]??Infinity))return false;
   const cfg={lane:[.55,.3,1.1],jump:[.48,.13,.36],duck:[.52,.20,.75],run:[.48,.10,.32]}[kind];
   if(!cfg)return false;
   thresholds[kind]=clamp(v*cfg[0],cfg[1],cfg[2]);return true;
@@ -121,10 +121,11 @@ export function createMotion(){
   const sh=Math.max(.07,Math.hypot(x(11)-x(12),y(11)-y(12))),hip=avg(y(23),y(24)),shoulder=avg(y(11),y(12)),center=avg(x(23),x(24)),feet=legs?avg(y(27),y(28)):base.feet;
   if(!base){
    if(!samples.length)start=t;
+   if(samples.length&&t-samples[samples.length-1].at>250){samples=[];start=t;}
    const anchor=samples[0];
    if(anchor&&(Math.abs(hip-anchor.hip)>sh*.17||Math.abs(center-anchor.center)>sh*.20||Math.abs(sh-anchor.sh)>anchor.sh*.15)){samples=[];start=t;}
-   samples.push({hip,shoulder,center,sh,feet});
-   if(t-start>=1500&&samples.length>=12){base={};for(const k of Object.keys(samples[0]))base[k]=samples.reduce((s,v)=>s+v[k],0)/samples.length;lastSeen=t;}
+   samples.push({hip,shoulder,center,sh,feet,at:t});
+   if(t-start>=1500&&samples.length>=12){base={};for(const k of ['hip','shoulder','center','sh','feet'])base[k]=percentile(samples.map(v=>v[k]),.5);lastSeen=t;}
    return {ready:!!base,visible:true,full,progress:Math.min(1,(t-start)/1500),pace:0,duck:false,events:[],lane};
   }
   const events=[],s=base.sh,rise=(base.hip-hip)/s,footRise=(base.feet-feet)/s,drop=Math.max((hip-base.hip)/s,(shoulder-base.shoulder)/s),off=(center-base.center)/s,lean=(avg(x(11),x(12))-center)/s;
