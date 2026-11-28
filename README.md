@@ -1,14 +1,14 @@
 # MOVE — Rail Rush
 
-**v1.0.0-rc.21 | Voxel Rail Rush release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
+**v1.0.0-rc.22 | Voxel Rail Rush release candidate** • [Launch on GitHub Pages](https://mpuchara.github.io/Move/)
 
 An original three-lane railway runner controlled with your body. The phone runs both the game and local pose inference; mirror its screen to a TV. No TV app, pairing code, separate motion service or dedicated console.
 
-## Android APK (v1.0.0-rc.21 development build)
+## Android APK (v1.0.0-rc.22 development build)
 
 CI uses Ubuntu 24.04 with the runner's installed Android command-line tools. It installs SDK 35 and build-tools 35.0.0 directly; the deprecated SDK `tools` package is not requested.
 
-[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.21-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
+[Android APK workflow](https://github.com/mpuchara/Move/actions/workflows/android.yml) produces an artifact named **MOVE-1.0.0-rc.22-test**, containing an APK and SHA-256 checksum, once the build succeeds. Download the artifact ZIP, unpack it and install the APK. Android 8.0+ with an up-to-date System WebView is the minimum configured target; actual device compatibility remains untested. This is a debug-signed test build, not a Play Store release. A new build may use a different debug signing key, requiring uninstall/reinstall and losing local app data. Web browser profiles and APK profiles are separate storage origins.
 
 The app uses an Android Activity and isolated WebView (INTERNET permission for the opt-in LAN receiver), with HTML/JS, MediaPipe WASM and Pose Landmarker Lite bundled at build time. It opens in landscape and asks only for camera permission. Camera inference uses the same local game engine as the website; it is not a native Kotlin/Java pose pipeline. Smart View remains the system-level screen mirroring mechanism. Internet is required at build time, not intended at runtime. Airplane-mode and camera tests on a real phone are still required; Wi-Fi may need to be enabled separately for screen mirroring.
 
@@ -20,6 +20,10 @@ gradle -p android :app:assembleDebug
 ```
 
 See android/THIRD_PARTY_NOTICES.txt. Verify the standalone model's redistribution terms and set up a stable private signing key before production distribution.
+
+## RC22 adaptive AI and recovery
+
+AI submission follows Eco/Balanced/High caps (18/24/30 FPS) and measured inference cost; synchronous CPU gets additional UI headroom. Shared freshness policy distinguishes sample age (520 ms), usable control (650 ms) and tracking timeout (900 ms); initial calibration still needs 12 stable samples. Recovery requires two fresh usable poses, uses generation guards to discard outdated async results and measures actual camera video progression. Diagnostics include target AI FPS, actual render FPS and quality. Gameplay, art and speed remain unchanged. Device performance is not yet verified.
 
 ## RC21 voxel runner and faster traversal
 

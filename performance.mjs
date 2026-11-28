@@ -43,3 +43,17 @@ export function frameTiming(previous,now){const dt=previous===null?0:(now-previo
  }
  return {settings:()=>levels[level],sample,reset(){level=1;slowSince=fastSince=null;lastChange=-Infinity;}};
  }
+
+// Shared control freshness policy. Capture age, not time since delivery, governs motion.
+export const POSE_TIMING=Object.freeze({sample:520,control:650,lost:900,restart:2600,retry:5000});
+export function freshPose(now,at){return Number.isFinite(at)&&at>0&&now>=at&&now-at<=POSE_TIMING.control;}
+export function poseTargetFps(mode,quality,inferenceMs=0,backend='worker'){
+ const cap=['paused','ended','games'].includes(mode)?12:Math.max(12,Math.min(30,quality?.poseFps||24));
+ // Leave time for the UI when inference is synchronous; one in-flight frame for workers.
+ const cost=Number.isFinite(inferenceMs)?Math.max(0,inferenceMs):0;
+ return Math.max(4,Math.min(cap,Math.floor(1000/Math.max(1,cost*(backend==='main'?1.5:1.10)))));
+}
+export function createRecoveryGuard(){
+ let epoch=0,attempt=0,firstGood=null;
+ return {invalidate(){epoch++;attempt=0;firstGood=null;},begin(){firstGood=null;return {epoch:++epoch,attempt:++attempt};},current(ticket){return ticket?.epoch===epoch;},good(now){if(firstGood===null)firstGood=now;if(now-firstGood>=15000)attempt=0;},bad(){firstGood=null;},resetAttempts(){attempt=0;firstGood=null;},get attempts(){return attempt;}};
+}

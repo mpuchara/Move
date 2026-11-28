@@ -4,7 +4,7 @@ import {makeSnapshot,createClockSync,createSnapshotBuffer} from './sync.mjs';
 import {createFrameGate} from './pose-pipeline.mjs';
 import {createMenuGestures,createReadyStart,startArmsRaised} from './menu-gestures.mjs';
 import {createSports,createSportsMotion} from './sports.mjs';
-import {createPerformance,simulationSteps,frameTiming,createTvQuality} from './performance.mjs';
+import {createPerformance,simulationSteps,frameTiming,createTvQuality,POSE_TIMING,freshPose,poseTargetFps,createRecoveryGuard} from './performance.mjs';
 import {createProgress,recordClass,recordLabel,recordText,cleanRecordBook,putRecord,validRecordKey} from './progress.mjs';
 import {createProfiles,exportProfiles,importProfiles,BACKUP_LIMIT} from './profiles.mjs';
 import {createGame,createMotion,createMotionTrace,createTraceAutosave,DIFFICULTIES,POWERUPS,MISSIONS,ROOF_HEIGHT,tunnelAt,reactionAllowance,isActiveMotion,MAX_LATE_TRAVEL,PICKUP_EXIT} from './engine.mjs';
@@ -218,4 +218,16 @@ console.log(n+' assertions passed');
  check(stride.leg>.85&&stride.arm>.7,'RC21 rigid sagittal swing');
  const reverse=runnerStride({grounded:true,pace:1,speed:13,distance:4.2});check(reverse.leg<-.85&&reverse.arm<-.7,'RC21 alternating stride');
  const art=createGame(()=>.5).g;art.pace=1;art.speed=13;art.distance=1.4;for(const detail of [0,1,2]){sharedRenderer.draw(1000,art,visualOutfit,[],0,detail);art.duck=true;sharedRenderer.draw(1010,art,visualOutfit,[],0,detail);art.duck=false;art.grounded=false;art.y=1;sharedRenderer.draw(1020,art,visualOutfit,[],0,detail);art.grounded=true;art.y=0;}
+}
+
+{
+ const perf=createPerformance('eco');check(poseTargetFps('playing',perf.settings(),8,'worker')===18,'RC22 honors Eco AI limit');
+ perf.setMode('high');check(poseTargetFps('playing',perf.settings(),8,'worker')===30,'RC22 honors High AI limit');
+ check(poseTargetFps('playing',perf.settings(),240,'main')===4,'RC22 synchronous CPU leaves UI time');
+ check(poseTargetFps('paused',perf.settings(),8,'worker')===12,'RC22 idle AI limit');
+ check(freshPose(1500,1000)&&!freshPose(1700,1000)&&!freshPose(1000,0),'RC22 shared freshness bounds');
+ const guard=createRecoveryGuard(),first=guard.begin();guard.invalidate();check(!guard.current(first)&&guard.attempts===0,'RC22 stale restart invalidated on stop');
+ const second=guard.begin();check(guard.current(second)&&guard.attempts===1,'RC22 new recovery generation');
+ guard.good(1000);guard.bad();guard.good(16000);check(guard.attempts===1,'RC22 brief success does not reset retries');guard.good(31000);check(guard.attempts===0,'RC22 sustained success resets retries');
+ const slow=createMotion();let q;for(let time=0;time<=4400;time+=350)q=slow.update(p,time);check(q.ready,'RC22 slow but stable calibration completes');
 }
