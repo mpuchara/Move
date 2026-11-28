@@ -80,7 +80,7 @@ export function createMotion(){
   const hands=visible(15)&&visible(16)&&y(15)<y(0)-.025&&y(16)<y(0)-.025;
   if(hands){if(!handsStart)handsStart=t;if(!handsLatched&&t-handsStart>=450){events.push('hands');handsLatched=true;}}else{handsStart=0;handsLatched=false;}
   prev={t,rise};lastSeen=t;
-  return {ready:true,visible:true,progress:1,pace,duck,events};
+  return {ready:true,visible:true,progress:1,pace,duck,events,lane};
  }
  return {update,reset};
 }
