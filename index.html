@@ -58,27 +58,38 @@ h1{font-size:clamp(18px,5.6cqw,72px);line-height:.98;letter-spacing:-.055em;font
 #hud{top:9%}
 #zone{top:24cqh}
 #primary{background:linear-gradient(145deg,#76f3d0,#31ceb2)}
+#difficulty{pointer-events:auto;font:inherit;color:#eafaff;background:#224158;border:1px solid #6bacc05e;border-radius:8px;padding:.4em;max-width:100%}
+#powerups{position:absolute;left:2%;top:24cqh;max-width:31cqw;color:#a6f6ed;background:#10263ed9;border-radius:8px;padding:.45em .7em;font-weight:800;font-size:clamp(9px,1.3cqw,16px)}
+#powerups:empty{display:none}
+#missionbox{position:absolute;left:2%;top:76cqh;max-width:28cqw;min-width:20cqw;padding:.55em .7em;background:#10263edb;border-radius:9px;color:#ffe8a5;font-size:clamp(9px,1.25cqw,15px);font-weight:750}
+#missionbox .track{margin-top:.4em}
+#rewardPanel{font-size:clamp(10px,1.35cqw,17px);color:#c6e4ef}
+#trails{display:grid;grid-template-columns:1fr 1fr;gap:.45em}
+#trails button{font-size:.92em;padding:.6em;white-space:normal}
+#trails button[aria-pressed=true]{border:2px solid #49e2b9;color:#a7ffec}
+#trails button:disabled{opacity:.5;cursor:default}
+#panel[data-mode="rewards"]{width:72%}
 </style>
 </head>
 <body>
 <main id="stage">
 <canvas id="scene" width="1280" height="720" aria-label="Gra Rail Rush"></canvas>
 <div id="overlay">
-<div id="top"><span id="brand">MOVE<span style="color:#49e2b9">.</span></span><span id="status">MOVE • v0.3.0</span><div><button id="sound" aria-label="Włącz lub wyłącz dźwięk" aria-pressed="true">♪</button> <button id="diagnostic" hidden aria-pressed="false" aria-label="Diagnostyka kamery">AI</button> <button id="pause" hidden aria-label="Pauza">Ⅱ</button> <button id="full" aria-label="Pełny ekran">⛶</button></div></div>
+<div id="top"><span id="brand">MOVE<span style="color:#49e2b9">.</span></span><span id="status">MOVE • v0.4.0</span><div><button id="sound" aria-label="Włącz lub wyłącz dźwięk" aria-pressed="true">♪</button> <button id="diagnostic" hidden aria-pressed="false" aria-label="Diagnostyka kamery">AI</button> <button id="pause" hidden aria-label="Pauza">Ⅱ</button> <button id="full" aria-label="Pełny ekran">⛶</button></div></div>
 <div id="hud" hidden>
 <div class="stat"><small>Punkty</small><b id="score">0</b></div>
 <div class="stat"><small>Dystans</small><b id="distance">0 m</b></div>
 <div class="stat"><small>Monety</small><b id="coins">0</b></div>
 <div class="stat"><small>Życia</small><b id="hearts">♥♥♥</b></div>
 <div class="stat"><small>Ręce w górę</small><b id="jet">JET ×0</b></div>
-<div id="zone"></div><div id="combo"></div><div id="speed">TEMPO BIEGU<div class="track"><i id="pace"></i></div></div>
+<div id="zone"></div><div id="powerups"></div><div id="missionbox"><div id="mission"></div><div class="track"><i id="missionbar"></i></div></div><div id="combo"></div><div id="speed">TEMPO BIEGU<div class="track"><i id="pace"></i></div></div>
 </div>
 <section id="panel" data-mode="menu">
 <div class="eyebrow">MOVE / Motion games</div>
 <h1 id="title">RAIL RUSH</h1>
 <p id="msg">Biegnij, skacz, omijaj pociągi.</p>
-<div id="buttons"><button id="primary">Uruchom kamerę</button><button id="demo">Tryb testowy</button><button id="personal" hidden>Kalibracja ruchów</button><select id="camSelect" aria-label="Kamera"><option value="user">Przednia kamera</option><option value="environment">Tylna kamera</option></select><button id="recal" hidden>Kalibruj</button><button id="back" hidden>Menu</button></div>
-</section>
+<div id="buttons"><button id="primary">Uruchom kamerę</button><button id="demo">Tryb testowy</button><button id="rewards">Nagrody</button><select id="difficulty" aria-label="Poziom trudności"><option value="easy">Łatwy</option><option value="normal" selected>Normalny</option><option value="hard">Trudny</option></select><button id="personal" hidden>Kalibracja ruchów</button><select id="camSelect" aria-label="Kamera"><option value="user">Przednia kamera</option><option value="environment">Tylna kamera</option></select><button id="recal" hidden>Kalibruj</button><button id="back" hidden>Menu</button></div>
+<div id="rewardPanel" hidden><p id="rewardSummary"></p><p id="records"></p><div id="trails"><button id="trail-first"></button><button id="trail-runner"></button><button id="trail-collector"></button><button id="trail-hero"></button></div><p>Wybierz odblokowany kolor smugi.</p></div></section>
 <aside id="preview" hidden><div id="videoBox"><video id="camera" autoplay muted playsinline></video><canvas id="skeleton"></canvas></div><p id="guide">Pokaż całą sylwetkę</p><div class="track"><i id="calbar"></i></div><pre id="diag" hidden></pre></aside>
 <div id="touch" hidden><div><button data-key="ArrowLeft">←</button><button data-key="ArrowRight">→</button></div><div><button data-key="ArrowDown">↓</button><button data-key="ArrowUp">↑</button><button data-key="j">JET</button></div></div>
 </div>
