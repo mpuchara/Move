@@ -1,4 +1,13 @@
 import {ROOF_HEIGHT,POWERUPS} from './engine.mjs';
+// Distance-driven gait remains deterministic on the TV receiver, and becomes still at rest.
+export function runnerStride(g){
+ const speed=Math.max(0,Number(g.speed)||0),pace=Math.max(0,Math.min(1,Number(g.pace)||0));
+ if(g.jet>0)return {leg:0,arm:0,bob:0};
+ if(g.duck)return {leg:0,arm:0,bob:0};
+ if(!g.grounded)return {leg:.25,arm:.38,bob:0};
+ const amplitude=Math.min(1,Math.max(pace,speed/9)),phase=g.distance*1.12;
+ return {leg:Math.sin(phase)*.93*amplitude,arm:Math.sin(phase)*.80*amplitude,bob:.036*amplitude*(1-Math.cos(phase*2))};
+}
 export function createRenderer(ctx){
  // Perspective renderer: original procedural graphics, no copied assets.
  function rounded(x,y,w,h,r){if(typeof ctx.roundRect==='function')ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);}
@@ -101,24 +110,46 @@ export function createRenderer(ctx){
   drawTunnel(g.distance);
   const objects=g.objects.filter(o=>!o.hit&&o.z+o.length-g.distance> -3.3&&o.z-g.distance<120).sort((a,b)=>b.z-a.z);
   for(const o of objects)drawObject(o,o.z-g.distance,now,g,detailLevel);
-  const closest=new Map();for(const o of objects){const z=o.z-g.distance;if(z<9||z>28||!['train','movingTrain','gate','hurdle'].includes(o.type)||o.roof)continue;const prev=closest.get(o.lane);if(!prev||o.z<prev.z)closest.set(o.lane,o);}for(const o of closest.values())warning(o,o.z-g.distance);
-  const x=g.x*laneW,p=P(x,g.y,0),scale=focal/camZ,bob=g.duck||!g.grounded?0:Math.sin(g.distance*2.2)*Math.min(4,g.pace*5),duck=g.duck?.58:1;
+  const closest=new Map();for(const o of objects){const z=o.z-g.distance;if(z<7||z>Math.max(28,Math.min(48,(g.speed||0)*2.1))||!['train','movingTrain','gate','hurdle'].includes(o.type)||o.roof)continue;const prev=closest.get(o.lane);if(!prev||o.z<prev.z)closest.set(o.lane,o);}for(const o of closest.values())warning(o,o.z-g.distance);
+  const x=g.x*laneW;
   if(g.armor>0){const bubble=P(x,g.y+1.1,0);ctx.beginPath();ctx.ellipse(bubble[0],bubble[1],50,99,0,0,Math.PI*2);ctx.strokeStyle='#7ed6ff';ctx.lineWidth=4;ctx.stroke();}
   if(g.shield===0||Math.floor(now/100)%2===0){
    const shadow=P(x,g.ground||0,0);ctx.fillStyle='rgba(15,28,44,.28)';ctx.beginPath();ctx.ellipse(shadow[0],shadow[1],34,9,0,0,Math.PI*2);ctx.fill();
-   ctx.save();ctx.translate(p[0],p[1]+bob);ctx.scale(1,duck);
-   const swing=g.jet?0:Math.sin(g.distance*2.3)*Math.min(.65,g.pace*.70),lift=!g.grounded&&!g.jet?.34:0;
-   // Pixelated articulated avatar. Each limb is a rigid cuboid drawn in screen space.
-   function block(bx,by,bw,bh,front,side,top){ctx.fillStyle=front;ctx.fillRect(bx,by,bw,bh);poly([[bx,by],[bx+5,by-5],[bx+bw+5,by-5],[bx+bw,by]],top);poly([[bx+bw,by],[bx+bw+5,by-5],[bx+bw+5,by+bh-5],[bx+bw,by+bh]],side);}
-   function limb(bx,by,bw,bh,angle,front,side,top,boot){ctx.save();ctx.translate(bx,by);ctx.rotate(angle);block(-bw/2,0,bw,bh,front,side,top);if(boot)block(-bw/2,bh-11,bw,12,'#393c45','#20232c','#777b83');ctx.restore();}
-   for(const side of [-1,1])limb(side*14,-57,23,54,side*swing-lift,'#425779','#293950','#798fac',true);
-   for(const side of [-1,1])limb(side*40,-122,19,57,-side*swing+lift,'#d9aa81','#aa7957','#f8d3ad',false);
-   block(-31,-127,62,70,outfit.light,outfit.dark,'#aed2c0');
-   ctx.fillStyle=outfit.dark;ctx.fillRect(-18,-110,36,35);ctx.fillStyle='#ffffff22';ctx.fillRect(-11,-104,22,10);
-   block(-26,-177,52,49,'#dfad85','#b88461','#f7d1ac');
-   block(-27,-179,54,16,outfit.cap,'#4d4036','#a18e78');ctx.fillStyle=outfit.cap;ctx.fillRect(-25,-166,50,12);
-   if(g.jet>0){for(const i of [-1,1]){block(i*20-10,-117,20,51,'#a5dbe5','#49778c','#e7f9ff');const length=25+Math.sin(now*.035+i)*11;ctx.fillStyle='#ff8735';ctx.fillRect(i*20-7,-65,14,length);ctx.fillStyle='#fff8b6';ctx.fillRect(i*20-3,-65,6,length*.65);}}
-   ctx.restore();
+   // Rear-facing voxel adventurer. Rigid limbs rotate in the sagittal (front/back) plane, not sideways in screen space.
+   const pose=runnerStride(g),faces=[],cy=g.y+pose.bob,sy=g.duck?.58:1;
+   function local(v){return [x+v[0],cy+v[1]*sy,v[2]];}
+   function addFace(v,color){const pts=v.map(local),a=pts[0],b=pts[1],c=pts[2],u=b.map((n,i)=>n-a[i]),w=c.map((n,i)=>n-a[i]),normal=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
+    const mid=[0,1,2].map(i=>pts.reduce((n,p)=>n+p[i],0)/pts.length);
+    const eye=[-mid[0],camY-mid[1],-camZ-mid[2]];
+    if(normal.reduce((n,v,i)=>n+v*eye[i],0)<=0)return;
+    faces.push({pts,color,depth:Math.hypot(...eye)});
+   }
+   function cuboid(px,py,pz,w,h,d,angle,colors){
+    const sn=Math.sin(angle),cs=Math.cos(angle),v=(a,b,c)=>[px+a,py+b*cs-c*sn,pz+b*sn+c*cs],l=-w/2,rr=w/2,f=-d/2,b=d/2;
+    const A=v(l,0,f),B=v(rr,0,f),C=v(rr,h,f),D=v(l,h,f),E=v(l,0,b),F=v(rr,0,b),G=v(rr,h,b),H=v(l,h,b);
+    // h can be negative for limbs, so reverse winding for those cuboids.
+    const add=(pts,color)=>addFace(h<0?pts.slice().reverse():pts,color);
+    add([A,D,C,B],colors[0]);add([E,F,G,H],colors[1]);add([A,E,H,D],colors[2]);add([B,C,G,F],colors[2]);add([D,H,G,C],colors[3]);add([A,B,F,E],colors[4]||colors[2]);
+   }
+   const shirt=outfit?.light||'#29a7b3',shade=outfit?.dark||'#167984',hair=outfit?.cap||'#513522';
+   const pants=['#353b83','#252c65','#242952','#555ca2'],boots=['#41424b','#282a32','#25272d','#686971'],skin=['#c58e61','#d8a277','#a66e4e','#e7b78a'],top=['#6c4830','#5b3c28','#4c3222','#8a603e'];
+   for(const side of [-1,1]){
+    const a=side*pose.leg,arm=-side*pose.arm,hipX=side*.16;
+    cuboid(hipX,.72,0,.30,-.60,.31,a,pants);
+    cuboid(hipX,.72-.60*Math.cos(a),-.60*Math.sin(a),.30,-.12,.34,a,boots);
+    cuboid(side*.46,1.44,0,.25,-.68,.27,arm,skin);
+    cuboid(side*.46,1.44,-.002,.255,-.245,.275,arm,[shirt,shirt,shade,shirt]);
+   }
+   cuboid(0,.72,0,.62,.75,.34,0,[shirt,shirt,shade,shirt]);
+   // Rear neckline and hair cover the back of the square head, with small original pixel details.
+   cuboid(0,1.47,0,.50,.48,.48,0,skin);
+   cuboid(0,1.58,-.002,.506,.375,.49,0,[hair,hair,top[2],top[3]]);
+   cuboid(0,1.50,-.244,.34,.12,.022,0,[hair,hair,top[2],top[3]]);
+   if(g.jet>0)for(const d of [-.20,.20]){
+    cuboid(d,.92,-.27,.20,.50,.20,0,['#97cfdc','#97cfdc','#49778c','#e7f9ff']);
+    cuboid(d,.87,-.27,.12,-(.22+.10*Math.sin(now*.035+d)),.13,0,['#ff8735','#ff8735','#e05627','#fff8b6']);
+   }
+   faces.sort((a,b)=>b.depth-a.depth);for(const face of faces)worldPoly(face.pts,face.color);
   }
   for(const p of particles){const alpha=Math.max(0,p.life/p.max);ctx.globalAlpha=alpha;if(p.label){ctx.font='bold 24px system-ui';ctx.textAlign='center';ctx.fillStyle=p.color;ctx.fillText(p.label,p.x,p.y);}else circle(p.x,p.y,p.r*alpha,p.color);}ctx.globalAlpha=1;if(flash>0){ctx.strokeStyle='rgba(255,60,70,'+Math.min(.8,flash*2)+')';ctx.lineWidth=22;ctx.strokeRect(0,0,W,H);}
   if(g.noticeTime>0){ctx.font='bold 30px system-ui';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle='#163246';ctx.lineWidth=5;ctx.strokeText(g.notice,W/2,115);ctx.fillText(g.notice,W/2,115);}

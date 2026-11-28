@@ -3,6 +3,7 @@ export const DIFFICULTIES={easy:{label:'Łatwy',hp:4,speed:.78,spacing:1.28,doub
 export const POWERUPS={magnet:{label:'Magnes',seconds:10},armor:{label:'Tarcza',seconds:15},boost:{label:'Punkty ×2',seconds:12}};
 export const MISSIONS=[{id:'distance',label:'Przebiegnij 200 m',field:'distance',target:200,reward:150},{id:'coins',label:'Zbierz 30 monet',field:'coins',target:30,reward:200},{id:'jumps',label:'Wykonaj 10 skoków',field:'jumps',target:10,reward:150},{id:'dodges',label:'Omiń 12 przeszkód',field:'dodges',target:12,reward:250},{id:'jet',label:'Uruchom jetpack 2 razy',field:'jets',target:2,reward:200}];
 export const ROOF_HEIGHT=3.34;
+export const RUN_SPEED_MULTIPLIER=1.35;
 // Compatibility-mode tolerances are bounded in both time and world distance.
 export const MAX_LATE_TRAVEL=2.5, PICKUP_EXIT=-3.0;
 export function isActiveMotion(pose, g){return !!(pose?.visible&&(pose.full||pose.usable)&&(pose.pace>.15||g.duck||(!g.grounded&&!g.jet&&g.vy>0)));}
@@ -12,7 +13,7 @@ export function tunnelAt(distance){const phase=((distance%780)+780)%780;return p
 export function createGame(random=Math.random,difficulty='normal',allowanceMs=0){
  const grace=Number.isFinite(allowanceMs)?Math.max(0,Math.min(.75,allowanceMs/1000)):0;
  const config=Object.hasOwn(DIFFICULTIES,difficulty)?DIFFICULTIES[difficulty]:DIFFICULTIES.normal;
- const g={lane:0,x:0,y:0,vy:0,duck:false,pace:0,speed:0,distance:0,score:0,coins:0,hp:config.hp,maxHp:config.hp,difficulty:Object.hasOwn(DIFFICULTIES,difficulty)?difficulty:'normal',charge:0,jet:0,shield:0,objects:[],next:42,ended:false,notice:'',noticeTime:0,events:[],combo:0,maxCombo:0,magnet:0,armor:0,boost:0,jumps:0,dodges:0,jets:0,missionDone:[],missionReward:0,ground:0,grounded:true,roofMeters:0,graceMs:grace*1000};
+ const g={lane:0,x:0,y:0,vy:0,duck:false,pace:0,speed:0,distance:0,score:0,coins:0,hp:config.hp,maxHp:config.hp,difficulty:Object.hasOwn(DIFFICULTIES,difficulty)?difficulty:'normal',charge:0,jet:0,shield:0,objects:[],next:54,ended:false,notice:'',noticeTime:0,events:[],combo:0,maxCombo:0,magnet:0,armor:0,boost:0,jumps:0,dodges:0,jets:0,missionDone:[],missionReward:0,ground:0,grounded:true,roofMeters:0,graceMs:grace*1000};
  const emit=(type,extra={})=>{g.events.push({type,...extra});if(g.events.length>64)g.events.shift();};
  function drainEvents(){return g.events.splice(0);}
  function action(a){
@@ -52,14 +53,14 @@ export function createGame(random=Math.random,difficulty='normal',allowanceMs=0)
   if(!Number.isFinite(dt)||dt<=0)return;dt=Math.min(.05,dt);
   g.duck=!!input.duck&&!g.jet&&g.grounded;
   g.pace+=(Math.max(0,Math.min(1,input.pace||0))-g.pace)*Math.min(1,dt*7);
-  const runSpeed=g.pace*(10+Math.min(12,g.distance/150))*config.speed;
-  const target=g.jet>0?Math.max(14,runSpeed)*1.20:runSpeed;
+  const runSpeed=RUN_SPEED_MULTIPLIER*Math.pow(g.pace,.80)*(10+Math.min(12,g.distance/150))*config.speed;
+  const target=g.jet>0?Math.max(18,runSpeed)*1.20:runSpeed;
   g.speed+=(target-g.speed)*Math.min(1,dt*5.5);
   const d=g.speed*dt;g.distance+=d;g.score+=d*(g.boost>0?2:1);
   g.x+=(g.lane-g.x)*Math.min(1,dt*20);
   for(const key of ['magnet','armor','boost'])g[key]=Math.max(0,g[key]-dt);
   g.shield=Math.max(0,g.shield-dt);g.noticeTime=Math.max(0,g.noticeTime-dt);
-  while(g.next<g.distance+95){spawn(g.next);g.next+=Math.max(30,(30+random()*11)*config.spacing);}
+  while(g.next<g.distance+95){spawn(g.next);g.next+=Math.max(39,(30+random()*11)*config.spacing*RUN_SPEED_MULTIPLIER);}
   for(const o of g.objects)if(o.type==='movingTrain'&&!o.hit&&o.z-g.distance<55)o.z=Math.max(o.stopZ??o.z,o.z-(o.motion||3.5)*dt);
   if(g.jet>0){g.ground=0;g.grounded=false;g.jet=Math.max(0,g.jet-dt);g.y+=(4.6-g.y)*Math.min(1,dt*6);if(!g.jet)emit('jetEnd');}
   else {const floor=support();const wasGrounded=g.grounded;g.ground=floor;if(wasGrounded&&g.vy<=0&&floor>=g.y-.12){g.y=floor;g.vy=0;g.grounded=true;}else{g.vy-=22*dt;g.y+=g.vy*dt;if(g.y<=floor&&g.vy<=0){g.y=floor;g.vy=0;g.grounded=true;}else g.grounded=false;}if(g.grounded&&floor>=ROOF_HEIGHT-.05)g.roofMeters+=d;}

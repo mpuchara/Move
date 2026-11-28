@@ -1,7 +1,7 @@
 import {createProgress,cleanRecordBook,putRecord,validRecordKey} from './progress.mjs';
 // Four independent local profiles; no server or account.
 export function createProfiles(raw,legacy={},legacyDifficulty='normal'){
- const outfits=[{id:'classic',label:'Turkusowy',light:'#4de2c7',dark:'#0e838e',cap:'#f45d42'},{id:'fire',label:'Ognisty',light:'#ff9865',dark:'#be3c35',cap:'#ffd064'},{id:'space',label:'Kosmiczny',light:'#aeb6ff',dark:'#5752ad',cap:'#9c82e8'},{id:'forest',label:'Leśny',light:'#b2e477',dark:'#49864b',cap:'#e4b75c'}];
+ const outfits=[{id:'classic',label:'Klockowy odkrywca',light:'#29a7b3',dark:'#167984',cap:'#513522'},{id:'fire',label:'Ognisty',light:'#ff9865',dark:'#be3c35',cap:'#ffd064'},{id:'space',label:'Kosmiczny',light:'#aeb6ff',dark:'#5752ad',cap:'#9c82e8'},{id:'forest',label:'Leśny',light:'#b2e477',dark:'#49864b',cap:'#e4b75c'}];
  const avatars=['🚆','⚡','🚀','🌟','🐱','🤖','🦊','🐼'];
  const num=n=>Number.isFinite(n)?Math.max(0,Math.floor(n)):0;
  const name=(v,i)=>typeof v==='string'&&v.trim()?v.trim().slice(0,20):'Gracz '+(i+1);

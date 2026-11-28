@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createRenderer} from './renderer.mjs';
+import {createRenderer,runnerStride} from './renderer.mjs';
 import {makeSnapshot,createClockSync,createSnapshotBuffer} from './sync.mjs';
 import {createFrameGate} from './pose-pipeline.mjs';
 import {createMenuGestures,createReadyStart,startArmsRaised} from './menu-gestures.mjs';
@@ -203,4 +203,19 @@ console.log(n+' assertions passed');
  check(q.pace>.4,'RC20 slow inference still recognizes cadence');
  const trace=createMotionTrace(),writes=[],save=createTraceAutosave(trace,(json,end)=>writes.push(end));trace.start();trace.sample(null,null,0,1,true,null,'lost',{reason:'no-pose-result'});
  check(save.flush(0)&&JSON.parse(trace.export()).frames[0].health.reason==='no-pose-result','RC20 no-pose heartbeat saved');check(save.flush(8100)&&writes.length===2,'RC20 missing ACK retries');
+}
+
+{
+ const runner=createGame(()=>.5);runner.g.next=1e6;
+ for(let i=0;i<120;i++)runner.step(.025,{pace:1});
+ check(runner.g.speed>13&&runner.g.speed<14,'RC21 full pace speed is 35 percent higher');
+ const gentle=createGame(()=>.5);gentle.g.next=1e6;
+ for(let i=0;i<120;i++)gentle.step(.025,{pace:.3});
+ check(gentle.g.speed>5&&gentle.g.speed<6,'RC21 gentle jog travels faster');
+ for(let i=0;i<60;i++)gentle.step(.025,{pace:0});check(gentle.g.speed<.1,'RC21 standing stops movement');
+ const still=runnerStride({grounded:true,pace:0,speed:0,distance:23});check(still.leg===0&&still.arm===0,'RC21 idle limbs stationary');
+ const stride=runnerStride({grounded:true,pace:1,speed:13,distance:1.4});
+ check(stride.leg>.85&&stride.arm>.7,'RC21 rigid sagittal swing');
+ const reverse=runnerStride({grounded:true,pace:1,speed:13,distance:4.2});check(reverse.leg<-.85&&reverse.arm<-.7,'RC21 alternating stride');
+ const art=createGame(()=>.5).g;art.pace=1;art.speed=13;art.distance=1.4;for(const detail of [0,1,2]){sharedRenderer.draw(1000,art,visualOutfit,[],0,detail);art.duck=true;sharedRenderer.draw(1010,art,visualOutfit,[],0,detail);art.duck=false;art.grounded=false;art.y=1;sharedRenderer.draw(1020,art,visualOutfit,[],0,detail);art.grounded=true;art.y=0;}
 }
