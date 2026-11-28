@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createProgress} from './progress.mjs';
 import {createGame,createMotion,DIFFICULTIES,POWERUPS,MISSIONS} from './engine.mjs';
 let n=0;const check=(ok,name)=>{assert.ok(ok,name);n++;};
 const a=createGame(()=>.4);
@@ -44,4 +45,5 @@ power.g.objects=[{type:'armor',lane:0,z:0,length:.2}];power.step(.05);check(powe
 power.g.distance=201;power.g.objects=[];power.step(.05);check(power.g.missionDone.includes('distance')&&power.g.missionReward===150,'mission reward');const reward=power.g.missionReward;power.step(.05);check(power.g.missionReward===reward,'mission rewarded once');
 const pass=createGame(()=>.4);pass.g.objects=[{type:'train',lane:1,z:-11,length:9}];pass.step(.05);check(pass.g.dodges===1,'obstacle passed');pass.step(.05);check(pass.g.dodges===1,'obstacle counted once');
 for(const level of Object.keys(DIFFICULTIES)){let seed=91;const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);const world=createGame(rand,level);let safe=true;for(let i=0;i<80;i++){world.g.distance=i*24;world.g.objects=world.g.objects.filter(o=>!o.hit);world.step(.01);const solids=world.g.objects.filter(o=>['train','gate','hurdle'].includes(o.type));for(const coin of world.g.objects.filter(o=>['coin','pack','magnet','armor','boost'].includes(o.type))){if(solids.some(o=>o.lane===coin.lane&&coin.z>=o.z-.5&&coin.z<=o.z+o.length+.5))safe=false;}}check(safe,'clear pickup routes '+level);}
+const prog=createProgress();check(!prog.choose('hero'),'locked trail cannot be selected');const awards=prog.record({distance:1100,coins:100,missionDone:Array(10),difficulty:'normal',score:500});check(awards.length===4,'lifetime achievements unlock');check(prog.choose('hero'),'unlocked trail selectable');check(createProgress(prog.data).data.trail==='hero','progress reload');prog.record({distance:20,coins:2,missionDone:[],difficulty:'easy',score:50});check(prog.data.best.normal===500&&prog.data.best.easy===50,'difficulty records separate');check(createProgress({runs:-1,coins:'invalid',trail:'hero'}).data.trail==='first','invalid locked trail sanitized');
 console.log(n+' assertions passed');
