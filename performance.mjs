@@ -22,6 +22,9 @@ export function createPerformance(mode='auto'){
 }
 export function simulationSteps(dt){
  if(!Number.isFinite(dt)||dt<=0)return [];
- const elapsed=Math.min(.12,dt),n=Math.ceil(elapsed/.025);
+ const elapsed=Math.min(.25,dt),n=Math.ceil(elapsed/.025);
  return Array(n).fill(elapsed/n);
 }
+
+// A long scheduling stall must pause gameplay, never silently consume a partial frame.
+export function frameTiming(previous,now){const dt=previous===null?0:(now-previous)/1000;return Number.isFinite(dt)&&dt>=0?{dt:dt>.25?0:dt,stalled:dt>.25}:{dt:0,stalled:false};}
