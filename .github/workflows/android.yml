@@ -1,6 +1,11 @@
 name: Android APK
 on:
   workflow_dispatch:
+    inputs:
+      require_stable_signing:
+        description: Fail rather than produce a debug APK if the stable signing key is absent
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -64,33 +69,63 @@ jobs:
         run: bash android/prepare-assets.sh
       - name: Real packaged model smoke
         run: node tests/real-model-smoke.mjs
-      - name: Build test APK
-        run: gradle -p android :app:assembleDebug --no-daemon --stacktrace
+      - name: Build and sign APK
+        env:
+          MOVE_KEYSTORE_B64: ${{ secrets.MOVE_KEYSTORE_B64 }}
+          MOVE_KS_PASS: ${{ secrets.MOVE_KS_PASS }}
+          MOVE_KEY_PASS: ${{ secrets.MOVE_KEY_PASS }}
+          MOVE_KEY_ALIAS: ${{ secrets.MOVE_KEY_ALIAS }}
+          MOVE_CERT_SHA256: ${{ vars.MOVE_CERT_SHA256 }}
+          REQUIRE_STABLE: ${{ inputs.require_stable_signing || false }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          apk=dist/MOVE-1.0.0-rc.8-test.apk
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          if [[ -z "$MOVE_KEYSTORE_B64" && -z "$MOVE_KS_PASS" && -z "$MOVE_KEY_PASS" && -z "$MOVE_KEY_ALIAS" && -z "$MOVE_CERT_SHA256" ]]; then
+            [[ "$REQUIRE_STABLE" != true ]] || { echo "Stable signing is not configured"; exit 1; }
+            gradle -p android :app:assembleDebug --no-daemon --stacktrace
+            cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+            echo debug > dist/SIGNING-MODE.txt
+          else
+            : "${MOVE_KEYSTORE_B64:?Missing signing secret}" "${MOVE_KS_PASS:?Missing password}" "${MOVE_KEY_PASS:?Missing key password}" "${MOVE_KEY_ALIAS:?Missing alias}" "${MOVE_CERT_SHA256:?Missing pinned certificate fingerprint}"
+            expected="$(printf '%s' "$MOVE_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+            [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+            key="$(mktemp "$RUNNER_TEMP/move-key.XXXXXX")"
+            chmod 600 "$key"
+            trap 'rm -f "$key"' EXIT
+            printf '%s' "$MOVE_KEYSTORE_B64" | base64 --decode > "$key"
+            gradle -p android :app:assembleRelease --no-daemon --stacktrace
+            "$signer" sign --ks "$key" --ks-key-alias "$MOVE_KEY_ALIAS" --ks-pass env:MOVE_KS_PASS --key-pass env:MOVE_KEY_PASS --out "$apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
+            actual="$("$signer" verify --print-certs "$apk" | awk -F ': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}')"
+            [[ "$actual" == "$expected" ]] || { echo "Signing certificate does not match pinned fingerprint"; exit 1; }
+            echo stable > dist/SIGNING-MODE.txt
+          fi
       - name: Verify APK contents and signature
         run: |
-          mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/MOVE-1.0.0-rc.7-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/MOVE-1.0.0-rc.7-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/MOVE-1.0.0-rc.8-test.apk | tee dist/SIGNATURE.txt
           python3 - <<'PY'
           import zipfile
-          with zipfile.ZipFile('dist/MOVE-1.0.0-rc.7-test.apk') as apk:
+          with zipfile.ZipFile('dist/MOVE-1.0.0-rc.8-test.apk') as apk:
               names = set(apk.namelist())
               required = ['assets/index.html','assets/app.mjs','assets/engine.mjs','assets/profiles.mjs','assets/performance.mjs','assets/sports.mjs','assets/menu-gestures.mjs','assets/pose-pipeline.mjs','assets/pose-worker.js','assets/renderer.mjs','assets/sync.mjs','assets/receiver.html','assets/receiver.mjs','assets/mediapipe/vision_bundle.mjs','assets/mediapipe/wasm/vision_wasm_internal.wasm','assets/mediapipe/pose_landmarker_lite.task']
               for name in required:
                   assert name in names, name
           print('Offline APK contents verified')
           PY
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging dist/MOVE-1.0.0-rc.7-test.apk | tee dist/APK-INFO.txt
-          grep -q "versionName='1.0.0-rc.7'" dist/APK-INFO.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging dist/MOVE-1.0.0-rc.8-test.apk | tee dist/APK-INFO.txt
+          grep -q "versionName='1.0.0-rc.8'" dist/APK-INFO.txt
           grep -q "uses-permission: name='android.permission.INTERNET'" dist/APK-INFO.txt
-          (cd dist && sha256sum MOVE-1.0.0-rc.7-test.apk > SHA256SUMS.txt)
+          (cd dist && sha256sum MOVE-1.0.0-rc.8-test.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: MOVE-1.0.0-rc.7-test
+          name: MOVE-1.0.0-rc.8-test
           path: dist/
           if-no-files-found: error
           retention-days: 30
       - name: Installation instructions
         run: |
+          echo "Signing mode: $(cat dist/SIGNING-MODE.txt)" >> "$GITHUB_STEP_SUMMARY"
           echo '### MOVE Android test package' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Download **MOVE-1.0.0-rc.7-test** from Artifacts below, unzip and install the APK. SHA256SUMS.txt and APK-INFO.txt are included.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Download **MOVE-1.0.0-rc.8-test** from Artifacts below, unzip and install the APK. SHA256SUMS.txt, APK-INFO.txt, SIGNATURE.txt and SIGNING-MODE.txt are included. Back up profiles before replacing a differently signed APK.' >> "$GITHUB_STEP_SUMMARY"

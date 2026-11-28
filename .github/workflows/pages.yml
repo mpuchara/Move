@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'download.html'
       - '*.mjs'
       - '*.js'
       - '.nojekyll'
@@ -35,7 +36,7 @@ jobs:
       - name: Prepare site
         run: |
           mkdir -p site
-          cp index.html app.mjs engine.mjs audio.mjs progress.mjs profiles.mjs performance.mjs sports.mjs menu-gestures.mjs pose-pipeline.mjs pose-worker.js renderer.mjs sync.mjs site/
+          cp index.html download.html download.mjs app.mjs engine.mjs audio.mjs progress.mjs profiles.mjs performance.mjs sports.mjs menu-gestures.mjs pose-pipeline.mjs pose-worker.js renderer.mjs sync.mjs site/
           touch site/.nojekyll
           test -s site/index.html
       - uses: actions/configure-pages@v5
