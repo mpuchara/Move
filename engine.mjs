@@ -1,51 +1,62 @@
 // MOVE Rail Rush – original implementation; design references in README.
-export function createGame(random=Math.random){
- const g={lane:0,x:0,y:0,vy:0,duck:false,pace:0,speed:0,distance:0,score:0,coins:0,hp:3,charge:0,jet:0,shield:0,objects:[],next:42,ended:false,notice:'',noticeTime:0,events:[],combo:0,maxCombo:0};
+export const DIFFICULTIES={easy:{label:'Łatwy',hp:4,speed:.78,spacing:1.28,double:.12},normal:{label:'Normalny',hp:3,speed:1,spacing:1,double:.36},hard:{label:'Trudny',hp:2,speed:1.18,spacing:.9,double:.52}};
+export const POWERUPS={magnet:{label:'Magnes',seconds:10},armor:{label:'Tarcza',seconds:15},boost:{label:'Punkty ×2',seconds:12}};
+export const MISSIONS=[{id:'distance',label:'Przebiegnij 200 m',field:'distance',target:200,reward:150},{id:'coins',label:'Zbierz 30 monet',field:'coins',target:30,reward:200},{id:'jumps',label:'Wykonaj 10 skoków',field:'jumps',target:10,reward:150},{id:'dodges',label:'Omiń 12 przeszkód',field:'dodges',target:12,reward:250},{id:'jet',label:'Uruchom jetpack 2 razy',field:'jets',target:2,reward:200}];
+export function createGame(random=Math.random,difficulty='normal'){
+ const config=DIFFICULTIES[difficulty]||DIFFICULTIES.normal;
+ const g={lane:0,x:0,y:0,vy:0,duck:false,pace:0,speed:0,distance:0,score:0,coins:0,hp:config.hp,maxHp:config.hp,difficulty:Object.hasOwn(DIFFICULTIES,difficulty)?difficulty:'normal',charge:0,jet:0,shield:0,objects:[],next:42,ended:false,notice:'',noticeTime:0,events:[],combo:0,maxCombo:0,magnet:0,armor:0,boost:0,jumps:0,dodges:0,jets:0,missionDone:[],missionReward:0};
  const emit=(type,extra={})=>{g.events.push({type,...extra});if(g.events.length>64)g.events.shift();};
  function drainEvents(){return g.events.splice(0);}
  function action(a){
   if(g.ended)return;
   if(a==='left')g.lane=Math.max(-1,g.lane-1);
   if(a==='right')g.lane=Math.min(1,g.lane+1);
-  if(a==='jump'&&g.y<.03&&!g.duck&&!g.jet&&g.vy<=0){g.vy=8.5;emit('jump');}
-  if(a==='jet'&&g.charge>0&&!g.jet){g.charge--;g.jet=7;g.vy=0;g.notice='JETPACK!';g.noticeTime=2;emit('jet');}
+  if(a==='jump'&&g.y<.03&&!g.duck&&!g.jet&&g.vy<=0){g.vy=8.5;g.jumps++;emit('jump');}
+  if(a==='jet'&&g.charge>0&&!g.jet){g.charge--;g.jets++;g.jet=7;g.vy=0;g.notice='JETPACK!';g.noticeTime=2;emit('jet');}
  }
  function spawn(z){
   const lanes=[-1,0,1], blocked=lanes[Math.floor(random()*3)],type=['train','hurdle','gate'][Math.floor(random()*3)];
   const safe=lanes.filter(l=>l!==blocked);
   const trail=safe[Math.floor(random()*safe.length)];
   g.objects.push({type,lane:blocked,z,length:type==='train'?9:1.2});
-  if(random()<.36)g.objects.push({type:'train',lane:safe.find(l=>l!==trail),z:z+2,length:8});
+  if(random()<config.double)g.objects.push({type:'train',lane:safe.find(l=>l!==trail),z:z+2,length:8});
   for(let i=0;i<5;i++)g.objects.push({type:'coin',lane:trail,z:z-5+i*2.7,length:.1});
-  if(random()<.22)g.objects.push({type:'pack',lane:trail,z:z+10,length:.2});
+  const roll=random();if(roll<.50){const type=roll<.18?'pack':roll<.30?'magnet':roll<.40?'armor':'boost';g.objects.push({type,lane:trail,z:z+10,length:.2});}
  }
  function step(dt,input={}){
   if(g.ended)return;
   dt=Math.min(.05,Math.max(0,dt));
   g.duck=!!input.duck&&!g.jet&&g.y<.08;
   g.pace+=(Math.max(0,Math.min(1,input.pace||0))-g.pace)*Math.min(1,dt*4);
-  const target=g.jet>0?Math.max(14,g.pace*(10+Math.min(12,g.distance/150)))*1.20:g.pace*(10+Math.min(12,g.distance/150));
+  const runSpeed=g.pace*(10+Math.min(12,g.distance/150))*config.speed;
+  const target=g.jet>0?Math.max(14,runSpeed)*1.20:runSpeed;
   g.speed+=(target-g.speed)*Math.min(1,dt*2.8);
-  const d=g.speed*dt;g.distance+=d;g.score+=d;
+  const d=g.speed*dt;g.distance+=d;g.score+=d*(g.boost>0?2:1);
   g.x+=(g.lane-g.x)*Math.min(1,dt*15);
+  for(const key of ['magnet','armor','boost'])g[key]=Math.max(0,g[key]-dt);
   g.shield=Math.max(0,g.shield-dt);g.noticeTime=Math.max(0,g.noticeTime-dt);
   if(g.jet>0){g.jet=Math.max(0,g.jet-dt);g.y+=(4.6-g.y)*Math.min(1,dt*6);if(!g.jet)emit('jetEnd');}
   else {g.vy-=22*dt;g.y+=g.vy*dt;if(g.y<=0){g.y=0;g.vy=0;}}
-  while(g.next<g.distance+95){spawn(g.next);g.next+=25+random()*11;}
+  while(g.next<g.distance+95){spawn(g.next);g.next+=Math.max(25,(25+random()*11)*config.spacing);}
   for(const o of g.objects){
    const z=o.z-g.distance;
    if(o.hit)continue;
-   const pickup=o.type==='coin'||o.type==='pack';
-   if(Math.abs(g.x-o.lane)>(g.jet&&pickup?1.15:.41))continue;
-   if(o.type==='coin'||o.type==='pack'){
-    if(z<1.6&&z> -1.6&&(g.y<2.2||g.jet>0)){o.hit=true;if(o.type==='coin'){g.coins++;g.combo++;g.maxCombo=Math.max(g.maxCombo,g.combo);const points=10*Math.min(3,1+Math.floor(g.combo/5));g.score+=points;emit('coin',{lane:o.lane,points});}else{g.charge=Math.min(3,g.charge+1);g.notice='Jetpack gotowy • ręce w górę';g.noticeTime=2.5;emit('pack',{lane:o.lane});}}
+   const pickup=o.type==='coin'||o.type==='pack'||Object.hasOwn(POWERUPS,o.type);
+   const attracts=o.type==='coin'&&g.magnet>0;
+   if(Math.abs(g.x-o.lane)>(attracts?2.2:g.jet&&pickup?1.15:.41))continue;
+   if(pickup){
+    const range=attracts?4:1.6;
+    if(z<range&&z> -1.6&&(g.y<2.2||g.jet>0||attracts)){o.hit=true;if(o.type==='coin'){g.coins++;g.combo++;g.maxCombo=Math.max(g.maxCombo,g.combo);const points=10*Math.min(3,1+Math.floor(g.combo/5))*(g.boost>0?2:1);g.score+=points;emit('coin',{lane:o.lane,points});}else if(o.type==='pack'){g.charge=Math.min(3,g.charge+1);g.notice='Jetpack gotowy • ręce w górę';g.noticeTime=2.5;emit('pack',{lane:o.lane});}else{g[o.type]=POWERUPS[o.type].seconds;g.notice=POWERUPS[o.type].label+'!';g.noticeTime=2;emit('power',{power:o.type});}}
    }else if(z<.8&&z+o.length>-.5){
     const clears=g.jet>0||(o.type==='hurdle'&&g.y>.65)||(o.type==='gate'&&g.duck)||(o.type==='train'&&g.y>3.1);
-    if(!clears&&!g.shield){g.hp--;g.combo=0;emit('hit');g.shield=1.5;g.notice='Uważaj!';g.noticeTime=1.1;o.hit=true;g.ended=g.hp<=0;if(g.ended)emit('end');}
+    if(!clears&&!g.shield&&g.armor>0){g.armor=0;g.shield=1.5;o.hit=true;g.notice='Tarcza ochroniła Cię!';g.noticeTime=1.4;emit('block');}
+    else if(!clears&&!g.shield){g.hp--;g.combo=0;emit('hit');g.shield=1.5;g.notice='Uważaj!';g.noticeTime=1.1;o.hit=true;g.ended=g.hp<=0;if(g.ended)emit('end');}
    }
   }
+  for(const o of g.objects)if(!['coin','pack','magnet','armor','boost'].includes(o.type)&&!o.hit&&!o.passed&&o.z+o.length<g.distance-.5){o.passed=true;g.dodges++;}
+  for(const mission of MISSIONS)if(!g.missionDone.includes(mission.id)&&g[mission.field]>=mission.target){g.missionDone.push(mission.id);g.missionReward+=mission.reward;g.score+=mission.reward;emit('mission',{id:mission.id,points:mission.reward});}
   for(const o of g.objects)if(o.type==='coin'&&!o.hit&&!o.missed&&o.z<g.distance-1.6){o.missed=true;g.combo=0;}
-  g.objects=g.objects.filter(o=>o.z+o.length>g.distance-5&&!((o.type==='coin'||o.type==='pack')&&o.hit));
+  g.objects=g.objects.filter(o=>o.z+o.length>g.distance-5&&!(['coin','pack','magnet','armor','boost'].includes(o.type)&&o.hit));
  }
  return {g,step,action,drainEvents};
 }
